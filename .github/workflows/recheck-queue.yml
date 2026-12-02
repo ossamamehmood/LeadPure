@@ -70,16 +70,21 @@ jobs:
           SELECTED=0
 
           for attempt in 1 2 3 4 5; do
-            node ../main-src/engine/recheck-queue.mjs select \
-              --batch "$BATCH_ID" \
-              --limit 25 \
-              --force-due "${FORCE_DUE:-false}" \
-              --scan-id "${SCAN_ID:-}" \
-              --repo-dir . \
+            SELECT_ARGS=(
+              select
+              --batch "$BATCH_ID"
+              --limit 25
+              --force-due "${FORCE_DUE:-false}"
+              --repo-dir .
               --out-emails ../batch_emails.txt
+            )
+            if [ -n "${SCAN_ID:-}" ]; then
+              SELECT_ARGS+=(--scan-id "${SCAN_ID}")
+            fi
+            node ../main-src/engine/recheck-queue.mjs "${SELECT_ARGS[@]}"
 
             if [ ! -s ../batch_emails.txt ]; then
-              echo "No due UNKNOWN items eligible for re-check right now."
+              echo "items dispatched = 0 (no due UNKNOWN items eligible for re-check right now)."
               exit 0
             fi
 
@@ -103,16 +108,18 @@ jobs:
             exit 1
           fi
 
-          EMAILS_PAYLOAD="$(cat ../batch_emails.txt)"
-          echo "Dispatching recheck batch ${BATCH_ID} ($(wc -l < ../batch_emails.txt) emails)"
+          DISPATCH_COUNT=$(wc -l < ../batch_emails.txt | tr -d ' ')
+          echo "Dispatching recheck batch ${BATCH_ID} (items dispatched = ${DISPATCH_COUNT})"
 
           node -e '
             const fs = require("node:fs");
+            const emails = fs.readFileSync("../batch_emails.txt", "utf8").trim();
+            const count = emails ? emails.split(/\r?\n/).length : 0;
             const payload = {
               ref: "main",
               inputs: {
                 request_id: process.env.BATCH_ID,
-                emails: fs.readFileSync("../batch_emails.txt", "utf8").trim(),
+                emails,
                 is_recheck: "true"
               }
             };
@@ -130,7 +137,7 @@ jobs:
                 console.error("Dispatch failed:", res.status, await res.text());
                 process.exit(1);
               }
-              console.log("Dispatched leadpure-check.yml cleanly for batch", process.env.BATCH_ID);
+              console.log(`items dispatched = ${count}; batch = ${process.env.BATCH_ID}`);
             }).catch((err) => {
               console.error(err);
               process.exit(1);

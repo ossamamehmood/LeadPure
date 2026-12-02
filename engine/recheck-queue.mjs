@@ -146,6 +146,17 @@ export function enqueueUnknowns(queueRaw, { requestId, chunkIndex = null, result
   return { queue, addedCount, linkedCount };
 }
 
+export function getEntryDueMs(entry) {
+  const attemptIdx = Number(entry?.attempts ?? 0);
+  const scheduledFallback = Array.isArray(entry?.scheduledFor)
+    ? (entry.scheduledFor[attemptIdx] ?? entry.scheduledFor[0])
+    : entry?.scheduledFor;
+  const dueValue = entry?.nextAttemptAt ?? scheduledFallback ?? 0;
+  if (typeof dueValue === 'number') return Number.isFinite(dueValue) ? dueValue : NaN;
+  const ms = Date.parse(String(dueValue));
+  return Number.isFinite(ms) ? ms : NaN;
+}
+
 /**
  * Selects up to MAX_DRAIN_BATCH_SIZE (<= 25) due pending UNKNOWN items and acquires a dispatch lease.
  */
@@ -174,12 +185,16 @@ export function selectDueBatch(queueRaw, { batchId, limit = MAX_DRAIN_BATCH_SIZE
     }
 
     if (forceDue) return true;
-    const dueMs = Date.parse(entry.nextAttemptAt || '');
+    const dueMs = getEntryDueMs(entry);
     return Number.isFinite(dueMs) && dueMs <= nowMs;
   });
 
   // Oldest due items first
-  candidates.sort((a, b) => Date.parse(a.nextAttemptAt || a.createdAt || '') - Date.parse(b.nextAttemptAt || b.createdAt || ''));
+  candidates.sort((a, b) => {
+    const aMs = getEntryDueMs(a);
+    const bMs = getEntryDueMs(b);
+    return (Number.isFinite(aMs) ? aMs : 0) - (Number.isFinite(bMs) ? bMs : 0);
+  });
 
   const selectedItems = [];
   const selectedEmails = [];
@@ -199,6 +214,11 @@ export function selectDueBatch(queueRaw, { batchId, limit = MAX_DRAIN_BATCH_SIZE
   queue.updatedAt = nowIso;
   return {
     queue,
+    stats: {
+      itemsLoaded: queue.items.length,
+      itemsDue: candidates.length,
+      itemsSelected: selectedEmails.length
+    },
     batch: {
       batchId,
       createdAt: nowIso,
@@ -391,7 +411,7 @@ function parseCliArgs(argv) {
     if (a.startsWith('--')) {
       const k = a.slice(2);
       const next = argv[i + 1];
-      if (!next || next.startsWith('--')) {
+      if (next === undefined || next.startsWith('--')) {
         args[k] = 'true';
       } else {
         args[k] = next;
@@ -435,7 +455,7 @@ if (isCli) {
       process.exit(2);
     }
     const currentQueue = readJsonSafe(queuePath, { version: 1, items: [] });
-    const { queue, batch } = selectDueBatch(currentQueue, {
+    const { queue, stats, batch } = selectDueBatch(currentQueue, {
       batchId,
       limit: Number(opts.limit || MAX_DRAIN_BATCH_SIZE),
       forceDue: opts['force-due'] === 'true',
@@ -448,6 +468,9 @@ if (isCli) {
     if (opts['out-emails']) {
       fs.writeFileSync(opts['out-emails'], batch.emails.join('\n'));
     }
+    console.log(
+      `items loaded = ${stats.itemsLoaded}, items due = ${stats.itemsDue}, items selected = ${stats.itemsSelected}`
+    );
     console.log(`recheck-queue select: batch=${batchId} selected=${batch.emails.length}`);
   } else if (cmd === 'apply') {
     const batchId = opts.batch;
