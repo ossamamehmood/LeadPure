@@ -10,6 +10,8 @@ type State = 'idle' | 'playing' | 'paused' | 'ended';
  * One control, play / pause, which fades while playing and returns on pointer
  * movement, focus or pause. Clicking the picture also plays and pauses.
  * Source and render scripts: docs/film/.
+ * The ?v= tag busts the 30-day browser cache on /film/* (vercel.json). Change it
+ * whenever the film or poster file is replaced.
  */
 export function Film() {
   const video = useRef<HTMLVideoElement>(null);
@@ -57,7 +59,7 @@ export function Film() {
       <video
         ref={video}
         className="relative z-[2] block aspect-video w-full cursor-pointer rounded-[20px] sm:rounded-[26px] bg-[#07080F]"
-        poster="/film/leadpure-film-poster.jpg"
+        poster="/film/leadpure-film-poster.jpg?v=60fps"
         preload="none"
         playsInline
         disablePictureInPicture
@@ -67,7 +69,7 @@ export function Film() {
         onPause={(e) => { if (!e.currentTarget.ended) setState('paused'); }}
         onEnded={() => setState('ended')}
       >
-        <source src="/film/leadpure-film.mp4" type="video/mp4" />
+        <source src="/film/leadpure-film.mp4?v=60fps" type="video/mp4" />
         <track kind="captions" src="/film/leadpure-film.vtt" srcLang="en" label="English" />
       </video>
 
