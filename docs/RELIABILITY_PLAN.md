@@ -2,7 +2,8 @@
 
 Written 2026-12-04 after the testing phase. Every number below was derived from a
 result file on the `results` branch, not from the UI or from a summary. Engine at
-time of writing: v1.3.4 (`engine/probe.mjs`), deployed from `main`.
+time of writing: v1.3.4 (`engine/probe.mjs`), deployed from `main`. Engine v1.4.0 and its
+staging results are in section 5.
 
 ## 1. What was found
 
@@ -66,3 +67,31 @@ addresses), so the expected final counts were known before the run.
 2. Fresh-runner retry inside a run for blocklisted-IP replies, before waiting for the 1h re-check.
 3. Per-provider fault-rate tracking surfaced on a status view (Section 9.6).
 4. Make the watchdog deadline-based (`Date.now()` checked on visibility change) so it is on time in background tabs.
+
+## 5. Engine v1.4.0 (audit against ZeroBounce, NeverBounce, Reacher and others)
+
+What changed, and the proof. Methods were rewritten from public docs and open-source
+code; no code was copied.
+
+| Change | Test |
+|---|---|
+| Real address and made-up control address asked in ONE SMTP session (EHLO, HELO fallback, a QUIT the server receives) | `engine/tests/smtp-session.test.mjs` (8 checks, fake mail server) |
+| Reply reader: `5.1.x`, Microsoft 365 `5.4.1` DBEB, plain "no such user" wording, disabled, full, sender, policy (policy first) | `verdict-logic.test.mjs` (48 checks) |
+| INVALID still needs two identities; full inbox is RISKY; RFC 7505 null MX needs a second resolver | `verdict-logic.test.mjs` |
+| Disposable list 67,397 (MIT + CC0), free-mail label list 23,844 (MIT), wider role list, typo hint | `verdict-logic.test.mjs`, `engine/data/SOURCES.md` |
+| Bulk: DNS reused per run, at most 2 sessions per mail server IP, 12 workers | `smtp-session.test.mjs` |
+| API: new reasons and sub-statuses, `didYouMean`; export gains Evidence and Did_You_Mean | `tests/api.test.ts` (22 checks) |
+
+Staging, same 23 addresses (19 ground truth + 1 `.invalid` + 3 new probes), twice each:
+
+| Address | v1.3.4 | v1.4.0 (both runs) |
+|---|---|---|
+| 19 ground-truth addresses | baseline | identical to baseline |
+| made-up address at microsoft.com | UNKNOWN | INVALID: `550 5.4.1 Recipient address rejected: Access denied` from both identities |
+| nobody@example.com (null MX) | UNKNOWN | INVALID: null MX confirmed by 8.8.8.8 / 1.1.1.1 |
+| address at gmial.com | RISKY (on the old disposable list) | UNKNOWN (server refused our sender) with "did you mean gmail.com" |
+
+Probe step: 24 s and 36 s on v1.3.4, 23 s and 27 s on v1.4.0. Every accepted address
+got its control answer in the same session (`debug.control_same_session`), so each one
+used one SMTP connection instead of two. Files: `staging/stage_v140_a`, `_b`,
+`staging/stage_v134bench_a`, `_b` on the `results` branch.

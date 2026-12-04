@@ -10,7 +10,7 @@ Standardized verdict structure shared across `engine/probe.mjs`, `api/check.ts`,
 | :--- | :--- | :--- |
 | `email` | `string` | Normalized contact address (`trimmed`, lowercase domain). |
 | `status` | `'SAFE' \| 'RISKY' \| 'INVALID' \| 'UNKNOWN'` | Honest top-level deliverability bucket. |
-| `sub_status` | `string` | Machine-readable cause (`mailbox_not_found`, `catch_all`, `disposable`, `greylisted`, etc.). |
+| `sub_status` | `string` | Machine-readable cause (`mailbox_not_found`, `mailbox_full`, `mailbox_disabled`, `does_not_accept_mail`, `catch_all`, `disposable`, `role_based`, `unreachable`, etc.). `didYouMean` carries a typo suggestion when there is one.. |
 | `failure_code` | `string` | Standardized diagnostic identifier (`ERR_001` through `ERR_009`). |
 | `smtp_code` | `number \| null` | Final SMTP server reply code (e.g., `250`, `451`, `550`). |
 | `mx_ip` | `string \| null` | Resolved primary Mail Exchange host or IP address. |

@@ -25,6 +25,6 @@
 LeadPure prioritizes **deliverability protection over inflated Safe counts**:
 
 - **SAFE**: Confirmed live inbox on a non-catch-all, non-disposable domain.
-- **RISKY**: Accept-all, forwarding, or temporary soft-fail domains held cleanly out of the Safe list.
-- **INVALID**: Hard syntax, missing MX, disposable, or confirmed `550` user-unknown rejections.
+- **RISKY**: Accept-all, forwarding, role, disposable or full-mailbox addresses held cleanly out of the Safe list.
+- **INVALID**: Hard syntax, missing or null MX (two resolvers), or user-unknown / disabled rejections confirmed by two sender identities. Disposable domains are RISKY, never INVALID.
 - **UNKNOWN**: Unconfirmed due to temporary network blocks or carrier rate limits.

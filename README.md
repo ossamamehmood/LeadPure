@@ -49,14 +49,17 @@ A 47-second walkthrough of one check, from the mail server's first answer to a c
 LeadPure's engine (`engine/probe.mjs`) follows the same order as [Reacher](https://github.com/reacherhq/check-if-email-exists), the open-source reference for email verification. It is LeadPure's own code; no Reacher code is used.
 
 ```
-syntax -> MX lookup -> disposable / role / free-provider -> SMTP: catch-all control, then the real address
+syntax + typo hint -> MX lookup (null MX, two resolvers) -> disposable / role / free-provider
+  -> ONE SMTP session: the real address, then a made-up control address -> reply reader
 ```
+
+The reply reader (`classifyReply`) sorts every server answer into: accepted, user unknown (a `5.1.x` code, Microsoft 365's `5.4.1 Recipient address rejected: Access denied`, or plain wording such as "no such user"), disabled account, full mailbox, sender refused, policy, or temporary. Policy and blocklist wording is checked first, so a block can never be read as "user unknown".
 
 | Verdict | Only when |
 |---|---|
 | `SAFE` | The server accepted the address **and** rejected a made-up address on the same domain. |
-| `RISKY` | Accepted, but the domain accepts anything (catch-all), or it is a role inbox (`info@`) or a disposable domain. |
-| `INVALID` | Bad syntax; no mail server (confirmed by two independent DNS resolvers); or a `5.1.x` "user unknown" from **two** sender identities. |
+| `RISKY` | Accepted, but the domain accepts anything (catch-all), or it is a role inbox (`info@`), a disposable domain, or a full mailbox. |
+| `INVALID` | Bad syntax; no mail server or a null MX record (confirmed by two independent DNS resolvers); or "user unknown" / "account disabled" from **two** sender identities. |
 | `UNKNOWN` | Anything else: timeouts, greylisting, policy blocks, a DNS error, or providers that answer yes to every address (consumer Outlook/Hotmail, Yahoo). |
 
 Rules the engine never breaks (each is covered by `engine/tests/verdict-logic.test.mjs`):
@@ -64,7 +67,8 @@ Rules the engine never breaks (each is covered by `engine/tests/verdict-logic.te
 - A DNS **error** is never "no mail server". `INVALID` for missing MX needs NXDOMAIN/NODATA from two resolvers.
 - A catch-all test with no clear answer (timeout, 4xx, policy block) makes the result `UNKNOWN`, never `SAFE`.
 - A rejection of **our** sender (`x.1.8 Sender address rejected`) is retried with the second identity; it is not a verdict on the mailbox.
-- A policy rejection (`5.7.x`, blocklisted checking server) is `UNKNOWN`, never `INVALID`.
+- A policy rejection (`5.7.x`, blocklisted checking server, "access denied" off Microsoft 365) is `UNKNOWN`, never `INVALID`.
+- A typo suggestion ("did you mean gmail.com?") is shown next to the verdict and never changes it.
 
 ## How it compares
 
@@ -103,7 +107,7 @@ Why GitHub Actions: SMTP checks need outbound port 25, which Vercel blocks. Runn
 | `engine/probe.mjs` | The verification engine (Node 22, no dependencies). |
 | `engine/recheck-queue.mjs` | Queue for `UNKNOWN` re-checks: enqueue, select due items with a lease, apply results. |
 | `engine/run-ci-probe.sh` | Runs the probe on a runner and publishes results (first completed write wins). |
-| `engine/data/disposable-domains.json` | 9,226 disposable domains, loaded from a repo path and size-checked at startup. |
+| `engine/data/` | 67,397 disposable domains and 23,844 free-mail domains, with their sources and licences in `SOURCES.md`. |
 | `api/check.ts` | The only API: dispatch, polling, manifests, evidence lines, plain-language reasons. |
 | `api/_lib/guard.ts` | Origin allowlist, per-IP rate limit, global cap on running probes. |
 | `.github/workflows/recheck-queue.yml` | Drains due re-checks (cron, plus a kick from the API when the cron is late). |
