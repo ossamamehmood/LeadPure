@@ -1,4 +1,4 @@
- // LeadPure own verification engine: probe.mjs v1.3.2
+ // LeadPure own verification engine: probe.mjs v1.3.3
 // Reacher's system, rebuilt as LeadPure's own code. Zero dependencies (Node 20 stdlib only).
 // Pipeline per address: syntax -> MX -> SMTP RCPT probe across ALL MX candidates ->
 // catch-all probe (random local part) -> safe / risky / invalid / unknown.
@@ -33,6 +33,10 @@ const FROM_EMAIL = 'verify@leadpure.ai';
 const HELO_HOST = 'leadpure.ai';
 const IDENTITY_A = { helo: HELO_HOST, from: FROM_EMAIL };
 const IDENTITY_B = { helo: 'gmail.com', from: 'bssesessional@gmail.com' };
+const ENGINE_VERSION = '1.3.3';
+// A reply that rejects OUR sender identity (not the target mailbox), e.g. iCloud:
+// "450 4.1.8 <verify@leadpure.ai>: Sender address rejected: Domain not found".
+const SENDER_REJECTED_PATTERN = /\b[45]\.1\.[78]\b|sender address rejected/i;
 const CONNECT_TIMEOUT_MS = 20000;
 const SESSION_TIMEOUT_MS = 45000;
 const GREYLIST_RETRY_DELAYS_MS = [45000, 120000];
@@ -179,7 +183,7 @@ async function probeOnce(email) {
       is_deliverable: false, is_disabled: false,
     },
     syntax: { address: email, domain, is_valid_syntax: checkSyntax(email), username: local },
-    debug: { backend_name: 'leadpure-own-engine', engine_version: '1.3.2' },
+    debug: { backend_name: 'leadpure-own-engine', engine_version: ENGINE_VERSION },
   };
   if (!out.syntax.is_valid_syntax) { out.is_reachable = 'invalid'; return out; }
   if (out.misc.is_disposable) { out.is_reachable = 'invalid'; out.debug.disposable_domain = true; return out; }
@@ -220,8 +224,25 @@ async function probeOnce(email) {
     return out;
   }
   if (rcpt.isTemp || (rcpt.code >= 400 && rcpt.code < 500)) {
-    out.debug.greylisted_or_temp = rcpt.code;
-    return out;
+    if (SENDER_REJECTED_PATTERN.test(rcpt.reply || '')) {
+      // v1.3.3: a temporary rejection of identity A's SENDER says nothing about the
+      // mailbox. Ask again under identity B. Only B's 2xx is used (mailbox accepted);
+      // a B rejection alone never yields INVALID (that needs two 5.1.x identities).
+      const conf = await probeAcrossCandidates(candidates, probeTarget, IDENTITY_B);
+      if (conf.reply) out.debug.confirm_reply = String(conf.reply).slice(0, 200);
+      out.debug.sender_rejected_a = rcpt.code;
+      if (conf.code !== null && conf.code >= 200 && conf.code < 300) {
+        out.debug.identity_disagreement = { a_code: rcpt.code, b_code: conf.code };
+        activeIdentity = IDENTITY_B;
+        rcpt = conf;
+      } else {
+        out.debug.greylisted_or_temp = rcpt.code;
+        return out;
+      }
+    } else {
+      out.debug.greylisted_or_temp = rcpt.code;
+      return out;
+    }
   }
   if (rcpt.code >= 500) {
     const enhanced = ((rcpt.reply || '').match(/(?:^|\s)(5\.\d+\.\d+)/) || [])[1] || '';
@@ -278,6 +299,15 @@ async function probeOnce(email) {
   }
   const ca = await probeAcrossCandidates(candidates, `${randomLocal()}@${domain}`, activeIdentity);
   if (ca.code !== null && ca.code >= 200 && ca.code < 300) {
+    if (FREEMAIL_DOMAINS.has(domain)) {
+      // v1.3.3 (Reacher parity): consumer mail providers (hotmail.com, yahoo.com...)
+      // are not catch-all domains; they accept ANY address at RCPT and bounce later.
+      // An accepted RCPT there proves nothing about this mailbox: stay UNKNOWN.
+      out.smtp.is_deliverable = false;
+      out.debug.provider_accepts_all = true;
+      out.debug.control_reply = String(ca.reply || '').slice(0, 200);
+      return out;
+    }
     out.smtp.is_catch_all = true;
     out.is_reachable = 'risky';
     return out;
@@ -369,7 +399,7 @@ async function main() {
       try {
         results[idx] = await probeEmail(e, runDeadlineMs);
       } catch (err) {
-        results[idx] = { input: e, is_reachable: 'unknown', debug: { backend_name: 'leadpure-own-engine', engine_version: '1.3.2', error: String(err && err.message || err) } };
+        results[idx] = { input: e, is_reachable: 'unknown', debug: { backend_name: 'leadpure-own-engine', engine_version: ENGINE_VERSION, error: String(err && err.message || err) } };
       }
     }
   };
