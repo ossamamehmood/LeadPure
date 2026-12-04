@@ -29,7 +29,7 @@ check('three attempts planned: first, ~6h, ~24h', item.maxAttempts === 3 && item
   const q2 = enqueueUnknowns({ items: [] }, { requestId: 'lp_9', results: [blocked, banner, plain], nowMs: T0 }).queue;
   const at = (em) => Date.parse(q2.items.find((i) => i.email === em).nextAttemptAt) - T0;
   check('runner on a blocklist: first re-check ~10 min (fresh runner)', at('z@x.com') === FAST_RECHECK_DELAY_MS);
-  check('server refused the runner at greeting: first re-check ~10 min', at('y@x.com') === FAST_RECHECK_DELAY_MS);
+  check('server refuses every GitHub runner at greeting: normal ~1 h (a fresh runner does not help)', at('y@x.com') === FIRST_RECHECK_DELAY_MS);
   check('anything else: first re-check ~1 h', at('w@x.com') === FIRST_RECHECK_DELAY_MS);
 }
 

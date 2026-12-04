@@ -2,11 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // v1.6: three re-checks instead of two. The first one depends on WHY the address was
-// UNKNOWN: a refusal of the GitHub runner itself (IP blocklist, no reverse DNS, banner
-// refusal) is retried after ~10 min, because the next run gets a different runner and
-// IP; greylisting after ~30 min; anything else after ~1 h. Then ~6 h and ~24 h after
-// the original check. Evidence: in the 100-address comparison (docs/COMPARISON_REPORT.md)
-// two runs differed only where one runner's IP was blocklisted.
+// UNKNOWN: a blocklist refusal of the runner's IP (Spamhaus, Cloudmark...) is retried
+// after ~10 min, because the next run gets a different runner and IP; greylisting after
+// ~30 min; anything else after ~1 h. Then ~6 h and ~24 h after the original check.
+// Evidence (docs/COMPARISON_REPORT.md): blocklist refusals changed from runner to runner
+// and cleared on a fresh one; refusals of EVERY GitHub runner (IONOS/Cloudfilter banner
+// 554, GoDaddy/Titan "no reverse DNS") cleared on 0 of 21 addresses across two fresh
+// runners, so those keep the normal schedule instead of spending a fast re-check.
 export const FIRST_RECHECK_DELAY_MS = 60 * 60 * 1000; // ~1 hour (default first re-check)
 export const FAST_RECHECK_DELAY_MS = 10 * 60 * 1000; // ~10 min (runner IP refused)
 export const GREYLIST_RECHECK_DELAY_MS = 30 * 60 * 1000; // ~30 min (greylisting)
@@ -17,11 +19,11 @@ export const MAX_RECHECK_ATTEMPTS = 3;
 // burns several attempts back to back on the same runner conditions.
 export const MIN_GAP_AFTER_ATTEMPT_MS = [0, 4 * 60 * 60 * 1000, 12 * 60 * 60 * 1000];
 
-const RUNNER_REFUSED_PATTERN = /reverse dns|cannot find your hostname|spamhaus|cloudmark|blocked using|blocklist|blacklist|dnsbl|\bSBL\b|client host .*rejected|^banner_5\d\d$/i;
+const RUNNER_IP_BLOCKLISTED_PATTERN = /spamhaus|cloudmark|blocked using|blocklist|blacklist|dnsbl|\bSBL\b|\bRBL\b|barracuda|dynamic reputation/i;
 export function firstRecheckDelayMs(probeItem) {
   const dbg = (probeItem && probeItem.debug) || {};
   const text = [dbg.rcpt_reply, dbg.confirm_reply, dbg.control_reply, dbg.connect_error].filter(Boolean).join(' | ');
-  if (RUNNER_REFUSED_PATTERN.test(text) || /^banner_5\d\d$/.test(String(dbg.connect_error || ''))) return FAST_RECHECK_DELAY_MS;
+  if (RUNNER_IP_BLOCKLISTED_PATTERN.test(text)) return FAST_RECHECK_DELAY_MS;
   if (dbg.greylisted_or_temp || /greylist|graylist/i.test(text)) return GREYLIST_RECHECK_DELAY_MS;
   return FIRST_RECHECK_DELAY_MS;
 }
@@ -481,8 +483,8 @@ if (isCli) {
     }
     console.log(`recheck-queue enqueue: added=${addedCount} linked=${linkedCount} total=${queue.items.length}`);
   } else if (cmd === 'fast-count') {
-    // v1.6: how many UNKNOWNs in a finished run were refusals of the runner itself
-    // (worth a re-check from a fresh runner in ~10 min). Prints a number, never fails.
+    // v1.6: how many UNKNOWNs in a finished run were blocklist refusals of the runner's
+    // IP (worth a re-check from a fresh runner in ~10 min). Prints a number, never fails.
     const probeResults = readJsonSafe(opts.results, []);
     const n = (Array.isArray(probeResults) ? probeResults : []).filter((r) =>
       String(r?.is_reachable || '').toLowerCase() === 'unknown' && firstRecheckDelayMs(r) === FAST_RECHECK_DELAY_MS).length;
