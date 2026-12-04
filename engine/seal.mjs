@@ -76,7 +76,11 @@ export async function getKeys(labels) {
           body: JSON.stringify({ ids, queue: missing.includes(QUEUE_LABEL) }),
         });
         if (res.status === 503) throw Object.assign(new Error('sealing is not enabled on the API'), { disabled: true });
-        if (!res.ok) throw new Error(`seal key request failed (${res.status})`);
+        if (!res.ok) {
+          // The API's reason (e.g. "token refused: wrong repository") holds no secret.
+          const why = (await res.text().catch(() => '')).slice(0, 200);
+          throw new Error(`seal key request failed (${res.status}) ${why}`);
+        }
         const data = await res.json();
         for (const [id, k] of Object.entries(data.keys || {})) cache[requestLabel(id)] = k;
         if (data.queue) cache[QUEUE_LABEL] = data.queue;

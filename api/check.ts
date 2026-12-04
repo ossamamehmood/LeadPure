@@ -496,6 +496,24 @@ async function inspectTargetFailure(params: {
 import { isAllowedOrigin, clientIp, takeRateToken, activeProbeRuns, MAX_ACTIVE_RUNS } from './_lib/guard.js';
 import { masterKey, deriveKey, requestLabel, QUEUE_LABEL, sealText, openStored, verifyGithubOidc } from './_lib/seal.js';
 
+// The repository may have been renamed since LEADPURE_REPO_* / REACHER_REPO_* were set.
+// GitHub redirects old names for most calls, but OIDC tokens carry the current name,
+// so ask GitHub for the canonical "owner/name" once per instance.
+let canonicalRepoCache: string | null = null;
+async function canonicalRepo(owner: string, name: string, token?: string): Promise<string> {
+  if (canonicalRepoCache) return canonicalRepoCache;
+  try {
+    const headers: Record<string, string> = { 'User-Agent': 'LeadPure-AI-Engine', Accept: 'application/vnd.github+json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`https://api.github.com/repos/${owner}/${name}`, { headers });
+    if (res.ok) {
+      const data: any = await res.json();
+      if (typeof data?.full_name === 'string') return (canonicalRepoCache = data.full_name);
+    }
+  } catch { /* fall back to the configured name */ }
+  return `${owner}/${name}`;
+}
+
 // v1.7: stored files may be sealed (see api/_lib/seal.ts). Plain files pass through.
 async function readStoredJson(res: Response, label: string): Promise<any> {
   return openStored(await res.json(), label, masterKey());
@@ -830,7 +848,7 @@ export default async function handler(req: any, res: any) {
       const jwt = auth.startsWith('Bearer ') ? auth.slice(7) : '';
       let check;
       try {
-        check = await verifyGithubOidc(jwt, { repository: `${repoOwner}/${repoName}` });
+        check = await verifyGithubOidc(jwt, { repository: await canonicalRepo(repoOwner, repoName, token) });
       } catch {
         return res.status(502).json({ error: 'could not verify token' });
       }
