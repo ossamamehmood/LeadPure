@@ -644,6 +644,11 @@ export function SingleValidation({
                         {result.evidence && (
                           <p className="mt-1.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 break-words">{result.evidence}</p>
                         )}
+                        {result.didYouMean && (
+                          <p className="mt-2 text-xs font-medium text-amber-700 dark:text-amber-300 break-words">
+                            Did you mean <span className="font-mono">{result.didYouMean}</span>? This is a suggestion; the verdict above is for the address as typed.
+                          </p>
+                        )}
                       </div>
                     </div>
                   </GlossyCard>

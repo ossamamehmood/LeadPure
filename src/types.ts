@@ -40,6 +40,8 @@ export interface ProcessedContact {
   verificationStatus?: 'safe' | 'risky' | 'invalid' | 'unknown' | 'verified' | 'rejected' | 'blocked';
   verificationReason?: string;
   evidence?: string;
+  /** Typo suggestion for the domain (e.g. gmial.com -> gmail.com). Never a verdict. */
+  didYouMean?: string;
   subStatus?: string;
   provider?: string;
   isFreeEmail?: boolean;

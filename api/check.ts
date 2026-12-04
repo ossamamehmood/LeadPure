@@ -36,7 +36,7 @@ function identifyProviderName(mxHost: string, isFree: boolean): string {
   return mxHost ? mxHost.replace(/\.$/, '') : (isFree ? 'Consumer Provider' : 'Custom MX');
 }
 
-async function mapProbeResults(resultArray: any[]) {
+export async function mapProbeResults(resultArray: any[]) {
   const spfPromiseCache = new Map<string, Promise<boolean>>();
 
   const getSpf = (domain: string): Promise<boolean> => {
@@ -85,7 +85,7 @@ async function mapProbeResults(resultArray: any[]) {
       if (item.smtp?.is_catch_all) reasons.push('Accept-all domain (accepts any email name)');
       if (item.misc?.is_role_account) reasons.push('Shared team or role inbox (e.g. info@, support@)');
       if (item.misc?.is_disposable) reasons.push('Temporary disposable inbox');
-      if (item.smtp?.has_full_inbox) reasons.push('Inbox is currently full');
+      if (item.smtp?.has_full_inbox) reasons.push('Inbox is full right now, so mail to it would bounce today');
       if (item.debug?.forwarding_alias_accepted) reasons.push('Forwarding alias accepted (final destination inbox cannot be confirmed)');
       ui_reason = reasons.join(', ') || 'Deliverability signals indicate extra sending risk';
     } else if (reachable === 'invalid') {
@@ -94,8 +94,10 @@ async function mapProbeResults(resultArray: any[]) {
       ui_label = 'INVALID';
       if (item.syntax?.is_valid_syntax === false) ui_reason = 'Invalid email format';
       else if (item.debug?.disposable_domain || item.misc?.is_disposable) ui_reason = 'Temporary disposable email domain';
+      else if (item.debug?.null_mx) ui_reason = 'Domain says it accepts no email (null MX record)';
       else if (item.debug?.no_mx || item.mx?.accepts_mail === false) ui_reason = 'Domain is not set up to receive email';
       else if (item.smtp?.is_disabled) ui_reason = 'Mailbox has been disabled';
+      else if (item.debug?.invalid_kind === 'm365_not_found') ui_reason = 'Microsoft 365 says this mailbox does not exist (checked from two sender identities)';
       else ui_reason = 'Mailbox does not exist (rejected by mail server)';
     } else {
       verdict = 'UNKNOWN';
@@ -121,6 +123,8 @@ async function mapProbeResults(resultArray: any[]) {
           : 'Mail server is temporarily rate-limiting checks (greylisted); queued for automatic re-check';
       } else if (/^(helo|ehlo|mailfrom|greeting)_5\d\d/i.test(String(item.debug?.connect_error || ''))) {
         ui_reason = 'Mail server refused the verification check before the inbox could be asked; kept UNKNOWN';
+      } else if (item.debug?.null_mx_unconfirmed) {
+        ui_reason = 'Domain looked like it accepts no email, but a second DNS check did not agree; kept UNKNOWN';
       } else if (/^dns_/i.test(String(item.debug?.connect_error || ''))) {
         ui_reason = 'DNS lookup for this domain failed; kept UNKNOWN rather than calling it invalid';
       } else if (item.debug?.connect_error) {
@@ -133,7 +137,10 @@ async function mapProbeResults(resultArray: any[]) {
     let sub_status = 'ok';
     if (item.syntax?.is_valid_syntax === false) sub_status = 'invalid_syntax';
     else if (item.misc?.is_disposable || item.debug?.disposable_domain) sub_status = 'disposable';
+    else if (item.debug?.null_mx) sub_status = 'does_not_accept_mail';
     else if (!item.mx?.accepts_mail || item.debug?.no_mx) sub_status = 'domain_not_found';
+    else if (item.smtp?.has_full_inbox) sub_status = 'mailbox_full';
+    else if (item.smtp?.is_disabled) sub_status = 'mailbox_disabled';
     else if (item.misc?.is_role_account) sub_status = 'role_based';
     else if (item.smtp?.is_catch_all) sub_status = 'catch_all';
     else if (verdict === 'INVALID') sub_status = 'mailbox_not_found';
@@ -174,6 +181,7 @@ async function mapProbeResults(resultArray: any[]) {
       ui_label,
       ui_reason,
       evidence: buildEvidence(item),
+      didYouMean: typeof item.misc?.did_you_mean === 'string' && item.misc.did_you_mean ? item.misc.did_you_mean : undefined,
       raw: item
     };
   }));
@@ -195,6 +203,7 @@ export function buildEvidence(item: any): string {
   if (item?.syntax?.is_valid_syntax === false) return 'Address format is not valid, so no mail server was contacted.';
   if (d.disposable_domain) return `${domain} is on the disposable-domain list.`;
   if (d.mx_lookup_error) return `DNS lookup for ${domain} failed (${d.mx_lookup_error}); not treated as invalid.`;
+  if (d.null_mx) return `${domain} publishes a null MX record (RFC 7505), meaning it accepts no mail; confirmed by two independent DNS resolvers.`;
   if (d.no_mx) return d.no_mx_confirmed_by
     ? `No mail server exists for ${domain} (confirmed by two independent DNS resolvers).`
     : `No mail server found for ${domain}.`;

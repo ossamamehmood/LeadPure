@@ -132,6 +132,11 @@ const MemoizedRow = React.memo(({ contact, mappings }: { contact: any; mappings:
             {contact.evidence}
           </p>
         )}
+        {!isTimedOutMissing && contact.didYouMean && (
+          <p className="mt-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-300 break-words">
+            Did you mean <span className="font-mono">{contact.didYouMean}</span>?
+          </p>
+        )}
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 // Offline tests for the API layer: abuse guard and evidence line.
 // Run: npx tsx tests/api.test.ts
 import { isAllowedOrigin, takeRateToken, MAX_NEW_SCANS_PER_IP } from '../api/_lib/guard.js';
-import { buildEvidence } from '../api/check.js';
+import { buildEvidence, mapProbeResults } from '../api/check.js';
 
 let fail = 0;
 const check = (name: string, cond: boolean, extra = '') => {
@@ -32,6 +32,25 @@ check('evidence: quotes server reply without tracking id', ev.startsWith('Server
 check('evidence: DNS failure is not called invalid', buildEvidence({ input: 'a@b.com', syntax: { domain: 'b.com' }, debug: { mx_lookup_error: 'ETIMEOUT' } }).includes('not treated as invalid'));
 check('evidence: confirmed no-MX names both resolvers', buildEvidence({ input: 'a@nx.invalid', syntax: { domain: 'nx.invalid' }, debug: { no_mx: true, no_mx_confirmed_by: '8.8.8.8,1.1.1.1' } }).includes('two independent DNS resolvers'));
 check('evidence: never invents a reason', buildEvidence({ input: 'a@b.com', debug: {} }) === '');
+
+// v1.4.0 verdict mapping (engine output -> what the user sees).
+const base = (email: string, extra: any) => ({ input: email, syntax: { domain: email.split('@')[1], is_valid_syntax: true }, mx: { accepts_mail: true, records: ['mx.example.'] }, smtp: {}, misc: {}, debug: {}, ...extra });
+const mapped = await mapProbeResults([
+  base('a@corp.com', { is_reachable: 'invalid', mx: { accepts_mail: true, records: ['corp-com.mail.protection.outlook.com.'] }, debug: { invalid_kind: 'm365_not_found', confirmed_two_identities: true, rcpt_reply: '550 5.4.1 Recipient address rejected: Access denied' } }),
+  base('a@nomail.test', { is_reachable: 'invalid', mx: { accepts_mail: false, records: [] }, debug: { null_mx: true } }),
+  base('a@full.test', { is_reachable: 'risky', smtp: { has_full_inbox: true }, debug: { full_inbox: 552 } }),
+  base('a@gone.test', { is_reachable: 'invalid', smtp: { is_disabled: true }, debug: { invalid_kind: 'disabled' } }),
+  base('a@gmial.com', { is_reachable: 'risky', misc: { did_you_mean: 'a@gmail.com' }, smtp: { is_catch_all: true } }),
+  base('a@weird.test', { is_reachable: 'unknown', debug: { null_mx_unconfirmed: true, connect_error: 'dns_null_mx_unconfirmed' } }),
+]);
+check('M365 not-found -> INVALID with Microsoft reason', mapped[0].status === 'INVALID' && /Microsoft 365/.test(mapped[0].ui_reason), mapped[0].ui_reason);
+check('null MX -> INVALID does_not_accept_mail', mapped[1].status === 'INVALID' && mapped[1].sub_status === 'does_not_accept_mail' && /null MX/.test(mapped[1].ui_reason), JSON.stringify([mapped[1].sub_status, mapped[1].ui_reason]));
+check('null MX evidence names RFC 7505', /RFC 7505/.test(mapped[1].evidence), mapped[1].evidence);
+check('full inbox -> RISKY mailbox_full', mapped[2].status === 'RISKY' && mapped[2].sub_status === 'mailbox_full' && /full/i.test(mapped[2].ui_reason), JSON.stringify([mapped[2].sub_status, mapped[2].ui_reason]));
+check('disabled -> INVALID mailbox_disabled', mapped[3].status === 'INVALID' && mapped[3].sub_status === 'mailbox_disabled', mapped[3].sub_status);
+check('typo suggestion passed through, verdict unchanged', mapped[4].didYouMean === 'a@gmail.com' && mapped[4].status === 'RISKY', String(mapped[4].didYouMean));
+check('no suggestion -> field absent', mapped[0].didYouMean === undefined);
+check('unconfirmed null MX -> UNKNOWN with honest reason', mapped[5].status === 'UNKNOWN' && /second DNS check/.test(mapped[5].ui_reason), mapped[5].ui_reason);
 
 console.log(fail ? `${fail} FAILED` : 'ALL PASS');
 process.exit(fail ? 1 : 0);
