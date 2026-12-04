@@ -279,7 +279,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               One check, start to finish.
             </h2>
           </div>
-          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">From the mail server&rsquo;s first answer to a clean list you can send. With sound and captions.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">From the mail server&rsquo;s first answer to a clean list you can send. With sound. Captions available.</p>
         </div>
         <Film />
       </section>

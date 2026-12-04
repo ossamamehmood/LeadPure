@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pause, Play, RotateCcw } from 'lucide-react';
+import { Captions, Pause, Play, RotateCcw } from 'lucide-react';
 import { cn } from '../../lib/utils';
 
 type State = 'idle' | 'playing' | 'paused' | 'ended';
@@ -15,6 +15,7 @@ export function Film() {
   const video = useRef<HTMLVideoElement>(null);
   const [state, setState] = useState<State>('idle');
   const [awake, setAwake] = useState(true);
+  const [cc, setCc] = useState(false); // captions off by default; the CC button turns them on
   const idle = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const wake = () => {
@@ -23,6 +24,10 @@ export function Film() {
     idle.current = setTimeout(() => setAwake(false), 1600);
   };
   useEffect(() => () => { if (idle.current) clearTimeout(idle.current); }, []);
+  useEffect(() => {
+    const track = video.current?.textTracks?.[0];
+    if (track) track.mode = cc ? 'showing' : 'hidden';
+  }, [cc, state]);
 
   const toggle = () => {
     const v = video.current;
@@ -39,7 +44,7 @@ export function Film() {
   const playing = state === 'playing';
   const showControl = !playing || awake;
   const label =
-    state === 'idle' ? 'Play the LeadPure film, 47 seconds, with sound and captions'
+    state === 'idle' ? 'Play the LeadPure film, 47 seconds, with sound. Captions available.'
       : playing ? 'Pause the film'
         : state === 'ended' ? 'Watch the film again'
           : 'Play the film';
@@ -63,7 +68,7 @@ export function Film() {
         onEnded={() => setState('ended')}
       >
         <source src="/film/leadpure-film.mp4" type="video/mp4" />
-        <track kind="captions" src="/film/leadpure-film.vtt" srcLang="en" label="English" default />
+        <track kind="captions" src="/film/leadpure-film.vtt" srcLang="en" label="English" />
       </video>
 
       <button
@@ -92,6 +97,20 @@ export function Film() {
             <span className="font-mono text-[12px] sm:text-[13px] tabular-nums text-white/60">0:47</span>
           </>
         )}
+      </button>
+      <button
+        type="button"
+        onClick={() => { setCc((v) => !v); wake(); }}
+        onFocus={wake}
+        aria-pressed={cc}
+        aria-label={cc ? 'Turn captions off' : 'Turn captions on'}
+        className={cn(
+          'absolute z-[3] bottom-4 right-4 sm:bottom-7 sm:right-7 grid h-9 w-9 sm:h-11 sm:w-11 place-items-center rounded-full border transition-[opacity,background-color,color] duration-300 active:scale-[0.97]',
+          cc ? 'bg-white text-[#0B0D18] border-white' : 'bg-[#0B0D18]/90 text-white border-white/15',
+          showControl ? 'opacity-100' : 'pointer-events-none opacity-0 focus-visible:pointer-events-auto focus-visible:opacity-100'
+        )}
+      >
+        <Captions className="h-4 w-4 sm:h-5 sm:w-5" aria-hidden="true" />
       </button>
     </figure>
   );
