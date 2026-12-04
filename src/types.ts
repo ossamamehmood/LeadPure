@@ -39,6 +39,7 @@ export interface ProcessedContact {
   // ---- Existing auxiliary diagnostics (retained for UI compatibility) ----
   verificationStatus?: 'safe' | 'risky' | 'invalid' | 'unknown' | 'verified' | 'rejected' | 'blocked';
   verificationReason?: string;
+  evidence?: string;
   subStatus?: string;
   provider?: string;
   isFreeEmail?: boolean;

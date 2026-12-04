@@ -118,6 +118,11 @@ const MemoizedRow = React.memo(({ contact, mappings }: { contact: any; mappings:
             ? 'STILL CHECKING / TIMED OUT - re-run to complete'
             : (contact.verificationReason || contact.reason || verdict)}
         </p>
+        {!isTimedOutMissing && contact.evidence && (
+          <p className="mt-0.5 font-mono text-[10px] text-slate-500 dark:text-slate-400 break-words line-clamp-2" title={contact.evidence}>
+            {contact.evidence}
+          </p>
+        )}
       </div>
     </div>
   );
