@@ -58,7 +58,7 @@ jobs:
                 if (e.isDirectory()) { apiWalk(p); continue; }
                 if (!p.endsWith(".ts")) continue;
                 fs.readFileSync(p, "utf8").split(/\r?\n/).forEach((l, i) => {
-                  const m = l.match(/from\s+['"](\.{1,2}\/[^'"]+)['"]/);
+                  const m = l.match(/from\s+[\x27"](\.{1,2}\/[^\x27"]+)[\x27"]/);
                   if (m && !m[1].endsWith(".js")) errs.push("ESM_IMPORT_NEEDS_JS:" + p + ":" + (i + 1));
                 });
               }
