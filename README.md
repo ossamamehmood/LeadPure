@@ -1,184 +1,146 @@
 <div align="center">
-    <img src=".github/LeadPure.gif" alt="LeadPure - Verify every inbox before you hit send." width="100%" />
+  <img src=".github/LeadPure.gif" alt="LeadPure: verify every inbox before you hit send." width="100%" />
 
-  <br />
   <p>
-    <strong>Real-time inbox verification and browser-local spreadsheet cleaning before you hit send.</strong><br />
-    Zero per-credit SaaS fees. Zero emails sent to your contacts. Honest deliverability verdicts straight from live checks.
+    <strong>Free email verification that shows its evidence.</strong><br />
+    LeadPure asks each recipient's own mail server whether the inbox exists, shows you the server's reply,<br />
+    and labels anything uncertain instead of guessing. No credits. No email is ever sent to your contacts.
   </p>
 
   <p>
-    <a href="https://leadpureai.vercel.app/">
-      <img src="https://img.shields.io/badge/Live_App-leadpureai.vercel.app-02FEDC?style=for-the-badge&logo=vercel&logoColor=07080F" alt="Live App" />
-    </a>
-    <a href="https://github.com/ossamamehmood/LeadPure-AI/actions/workflows/ci.yml">
-      <img src="https://img.shields.io/github/actions/workflow/status/ossamamehmood/LeadPure-AI/ci.yml?branch=main&style=for-the-badge&label=CI&color=5A5CFF" alt="CI Status" />
-    </a>
-    <img src="https://img.shields.io/badge/React-19-0EA5E9?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
-    <img src="https://img.shields.io/badge/Node.js-22.x-10B981?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 22" />
-    <img src="https://img.shields.io/badge/Engine-Zero_Dependencies-F502FD?style=for-the-badge" alt="Zero-Dependency SMTP Engine" />
+    <a href="https://leadpureai.vercel.app/"><img src="https://img.shields.io/badge/Live_app-leadpureai.vercel.app-02FEDC?style=for-the-badge&logo=vercel&logoColor=07080F" alt="Live app" /></a>
+    <a href="https://github.com/ossamamehmood/LeadPure/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ossamamehmood/LeadPure/ci.yml?branch=main&style=for-the-badge&label=CI&color=5A5CFF" alt="CI status" /></a>
+    <img src="https://img.shields.io/badge/Engine-own_code,_no_dependencies-F502FD?style=for-the-badge" alt="Own engine" />
+    <img src="https://img.shields.io/badge/Infra-GitHub_+_Vercel_free-1F2937?style=for-the-badge" alt="Free infrastructure" />
   </p>
 
   <p>
-    <a href="https://leadpureai.vercel.app/">Overview</a> &bull;
-    <a href="https://leadpureai.vercel.app/dashboard">Open Workspace</a> &bull;
-    <a href="https://leadpureai.vercel.app/deliverability">Deliverability Guide</a> &bull;
-    <a href="https://leadpureai.vercel.app/pricing">Plans</a> &bull;
-    <a href="./SECURITY.md">Security</a>
+    <a href="https://leadpureai.vercel.app/">Website</a> &bull;
+    <a href="https://leadpureai.vercel.app/dashboard">Open the app</a> &bull;
+    <a href="#how-a-verdict-is-decided">How verdicts work</a> &bull;
+    <a href="#how-it-compares">Compare</a> &bull;
+    <a href="docs/RELIABILITY_PLAN.md">Test evidence</a> &bull;
+    <a href="SECURITY.md">Security</a>
   </p>
 </div>
 
 ---
 
-> [!NOTE]
-> LeadPure never uses invented confidence numbers or unrealistic *"0% bounce"* promises. Every verdict (`SAFE`, `RISKY`, `INVALID`, `UNKNOWN`) comes directly from live DNS, MX, catch-all, and mail server responses without ever delivering a message to your contact.
+## What you get
 
-## Why LeadPure
+| | |
+|---|---|
+| **Four honest verdicts** | `SAFE`, `RISKY`, `INVALID`, `UNKNOWN`. There is no "probably fine" bucket. |
+| **Evidence on every result** | The mail server's own reply, word for word, e.g. *Server said: "550 5.1.1 NoSuchUser"; second sender identity got: "550 5.1.1 NoSuchUser".* |
+| **No false kills** | An address is `INVALID` only when two separate sender identities both get a "user does not exist" answer. |
+| **Bulk lists** | Upload CSV or Excel, up to 5,000 rows per scan, processed in 100-address batches with live progress and resume. |
+| **Sheet cleanup** | Names, cities and phone numbers are tidied in the same pass. Those columns never leave your browser. |
+| **Automatic re-checks** | `UNKNOWN` results (greylisting, busy servers) are re-checked about 1 hour and 24 hours later, from a fresh server. |
+| **Free** | Runs on GitHub Actions and Vercel free tiers. No credits, no third-party verification API. |
 
-Most verifiers charge per-credit recurring fees, store full uploaded spreadsheets on external servers, or mark uncertain corporate firewalls as dead on the first reply. LeadPure solves both the engine and workspace layers cleanly:
+## How a verdict is decided
 
-| Capability | How LeadPure Works |
-| :--- | :--- |
-| **Live Mailbox Verification** | Zero-dependency Node.js probe (`engine/probe.mjs`) runs `EHLO` -> `MAIL FROM` -> `RCPT TO` on ephemeral GitHub Actions Port-25 runners without sending mail. |
-| **2-Pass Rejection Safeguard** | Re-checks dropped connections and initial strict replies from a secondary route (plus 30s greylist wait retries) so valid buyers are not discarded. |
-| **Honest Risk Isolation** | Detects catch-all domains, disposable mailboxes, role accounts (`info@`, `support@`), and forwarding providers (`ImprovMX`, `ForwardEmail`, `Cloudflare Email Routing`). |
-| **Browser-Local Privacy & Hygiene** | Spreadsheets up to **5,000 rows** parse in a local Web Worker (`src/workers/xlsxWorker.ts`). Names, phones, and custom columns stay strictly in your browser (`Title Case` + E.164 phone cleanup). |
-| **Chunked Execution & Resume** | Automatically splits bulk scans into **100-email chunks** (max 3 concurrent runs, 4 workers per runner) with `5s -> 15s` polling backoff and `localStorage` resume recovery. |
-| **Clean Excel Exports** | Exports `LeadPure_Results_<YYYY-MM-DD>.xlsx` across `All`, `Safe`, or `Filtered` views directly from verified results. |
+LeadPure's engine (`engine/probe.mjs`) follows the same order as [Reacher](https://github.com/reacherhq/check-if-email-exists), the open-source reference for email verification. It is LeadPure's own code; no Reacher code is used.
 
----
-
-## System Architecture
-
-```mermaid
-flowchart LR
-    U["Browser Workspace (React 19 + Vite 8 + Web Worker)"] -->|"1. Single check or 100-email chunks"| API["Vercel Serverless (/api/check)"]
-    API -->|"2. Dispatch workflow + init manifest.json"| GHA["GitHub Actions Runner (.github/workflows/leadpure-check.yml)"]
-    GHA -->|"3. Run engine/probe.mjs via engine/run-ci-probe.sh"| SMTP["Target MX Host (Port 25 / 587)"]
-    SMTP -->|"4. 250 / 4xx / 5xx + Catch-All Probe"| GHA
-    GHA -->|"5. Write manifest.json & chunk-<n>.json"| RES["Stateless 'results' Branch"]
-    U -->|"6. Poll GET /api/check (5s -> 15s backoff)"| RES
-    U -->|"7. Normalized LeadPure_Results_<date>.xlsx"| OUT["Verified Export"]
+```
+syntax -> MX lookup -> disposable / role / free-provider -> SMTP: catch-all control, then the real address
 ```
 
-> [!IMPORTANT]
-> The `results` branch is an intentional, automated temporary store written by `engine/run-ci-probe.sh` and skipped by Vercel deployments (`vercel.json`: `deploymentEnabled.results = false`). Temporary result artifacts older than **7 days** are automatically purged weekly by `.github/workflows/cleanup-results.yml`.
+| Verdict | Only when |
+|---|---|
+| `SAFE` | The server accepted the address **and** rejected a made-up address on the same domain. |
+| `RISKY` | Accepted, but the domain accepts anything (catch-all), or it is a role inbox (`info@`) or a disposable domain. |
+| `INVALID` | Bad syntax; no mail server (confirmed by two independent DNS resolvers); or a `5.1.x` "user unknown" from **two** sender identities. |
+| `UNKNOWN` | Anything else: timeouts, greylisting, policy blocks, a DNS error, or providers that answer yes to every address (consumer Outlook/Hotmail, Yahoo). |
 
----
+Rules the engine never breaks (each is covered by `engine/tests/verdict-logic.test.mjs`):
 
-## Honest Verdict Taxonomy
+- A DNS **error** is never "no mail server". `INVALID` for missing MX needs NXDOMAIN/NODATA from two resolvers.
+- A catch-all test with no clear answer (timeout, 4xx, policy block) makes the result `UNKNOWN`, never `SAFE`.
+- A rejection of **our** sender (`x.1.8 Sender address rejected`) is retried with the second identity; it is not a verdict on the mailbox.
+- A policy rejection (`5.7.x`, blocklisted checking server) is `UNKNOWN`, never `INVALID`.
 
-Verdicts remain 100% consistent across the Instant Checker UI, Bulk Workspace, summary metrics, and downloaded `.xlsx` spreadsheets:
+## How it compares
 
-| Verdict | Tone | Signal | Recommended Action |
-| :--- | :--- | :--- | :--- |
-| **SAFE** | Green | Active MX records, mailbox accepted (`250`), non-disposable, non-catch-all. | Safe for primary campaigns |
-| **RISKY** | Amber | Catch-all domain, temporary greylist, role account, or forwarding provider where inbox ownership cannot be isolated. | Segment or review separately |
-| **INVALID** | Rose | Syntax error, missing domain/MX (`NXDOMAIN`), disposable provider, or explicit `550` user unknown rejection. | Suppress before sending |
-| **UNKNOWN** | Slate | Port-25 transient block, rate limit, or timeout after retry passes without a decisive answer. | Hold and re-verify later |
+Facts from each vendor's own public pricing and documentation pages (checked December 2026). Plans change; check their sites.
 
----
+| | LeadPure | ZeroBounce | Emailable | Hunter | Reacher |
+|---|---|---|---|---|---|
+| Free usage | No credits | 100 / month | 250 once | 50 credits / month | Free to self-host (AGPL-3.0) |
+| Nothing to install or host | Yes | Yes | Yes | Yes | Needs a server with port 25 |
+| Open, auditable code | Yes | No | No | No | Yes |
+| Name & phone cleanup in the same sheet | Yes | No | No | No | No |
+| Other columns stay with you | In the browser | List uploaded | List uploaded | List uploaded | Your own server |
+| High volume & API | No (5,000 per scan) | Yes | Yes | Yes | Yes |
 
-## API Reference
+LeadPure is built for people who want to check their own lists for free and see why each address was kept or dropped. If you need millions of checks a day or an API, the paid services are the better fit.
 
-> [!NOTE]
-> Legacy `/api/validate-batch` is retired (`HTTP 410 Gone`). Both single-email verification and chunked bulk spreadsheets use `/api/check`.
+## Architecture
 
-<details>
-<summary><strong>POST /api/check - Single &amp; Bulk Verification Dispatch</strong></summary>
-
-Single address check:
-
-```json
-{
-  "email": "sales@company.example"
-}
+```
+Browser (Vite + React)                 parses the sheet in a Web Worker; only the email column is sent
+   |  POST /api/check                   single address, bulk start, or next 100-address batch
+   v
+Vercel function (api/check.ts)         validates input, abuse guard, dispatches the probe, serves results
+   |  workflow_dispatch
+   v
+GitHub Actions (leadpure-check.yml)    fresh runner with outbound port 25 -> engine/probe.mjs
+   |  commit
+   v
+results branch                          results/<requestId>/chunk-N.json + recheck-queue/queue.json
 ```
 
-Bulk batch check (auto-split cleanly into 100-email chunks, up to 5,000 leads per upload):
+Why GitHub Actions: SMTP checks need outbound port 25, which Vercel blocks. Runners have it, cost nothing for a public repository, and start clean every time.
 
-```json
-{
-  "emails": [
-    "alex@company.example",
-    "partners@agency.example"
-  ]
-}
-```
+| Path | What it does |
+|---|---|
+| `engine/probe.mjs` | The verification engine (Node 22, no dependencies). |
+| `engine/recheck-queue.mjs` | Queue for `UNKNOWN` re-checks: enqueue, select due items with a lease, apply results. |
+| `engine/run-ci-probe.sh` | Runs the probe on a runner and publishes results (first completed write wins). |
+| `engine/data/disposable-domains.json` | 9,226 disposable domains, loaded from a repo path and size-checked at startup. |
+| `api/check.ts` | The only API: dispatch, polling, manifests, evidence lines, plain-language reasons. |
+| `api/_lib/guard.ts` | Origin allowlist, per-IP rate limit, global cap on running probes. |
+| `.github/workflows/recheck-queue.yml` | Drains due re-checks (cron, plus a kick from the API when the cron is late). |
+| `.github/workflows/post-deploy-smoke.yml` | Calls the live API after every production deploy. |
+| `src/` | The web app: landing page, single checker, bulk workspace, results dashboard. |
 
-</details>
-
-<details>
-<summary><strong>GET /api/check?requestId=... - Manifest &amp; Chunk Polling</strong></summary>
-
-Returns manifest progress, finished chunks, and per-email verification metadata strictly from the isolated `results` branch (`results/<requestId>/manifest.json` and `chunk-<n>.json`).
-
-</details>
-
----
-
-## Local Setup & Deployment
-
-### Environment Variables
-
-Configure the following variables on Vercel (or in `.env` for local `tsx server.ts` development):
-
-| Variable | Required | Description |
-| :--- | :---: | :--- |
-| `LEADPURE_GH_TOKEN` | Yes | GitHub Classic PAT with `repo` and `workflow` scopes to dispatch Port-25 jobs and read the `results` branch (`REACHER_GH_TOKEN` supported as legacy fallback). |
-| `LEADPURE_REPO_OWNER` | Optional | GitHub owner override (defaults to `ossamamehmood`). |
-| `LEADPURE_REPO_NAME` | Optional | GitHub repository override (defaults to `LeadPure-AI`). |
-
-### Development Commands
+## Run it yourself
 
 ```bash
-# Install dependencies
-npm install
-
-# Start Vite frontend + Express dev backend locally
-npm run dev
-
-# Static checks, engine verification tests, determinism check & production build
-npm run lint
-npm test
-npm run test-engine
+git clone https://github.com/ossamamehmood/LeadPure.git && cd LeadPure
+npm ci
+npm run dev        # web app only, on http://localhost:5173
+npx vercel dev     # web app + /api functions together (needs the env vars below)
+npm test           # offline suites: verdict logic, re-check queue, API guard and evidence
+npm run lint       # TypeScript
 npm run build
 ```
 
----
+To deploy your own copy: fork the repository, import it into Vercel, and set the variables in [`.env.example`](.env.example). `LEADPURE_GH_TOKEN` is a fine-grained token for your fork with Actions read/write and Contents read. The workflows need no secrets of their own.
 
-## Repository Layout
+To try the engine directly on a machine with outbound port 25:
 
-```text
-LeadPure-AI/
-├── api/
-│   ├── check.ts                   # Single & chunked bulk orchestration + manifest reader
-│   └── validate-batch.ts          # Retired HTTP 410 stub
-├── engine/
-│   ├── probe.mjs                  # Zero-dependency Node.js SMTP / DNS / catch-all engine
-│   └── run-ci-probe.sh            # GitHub Actions runner entrypoint & results publisher
-├── src/
-│   ├── components/                # Responsive Dark/Light UI, landing pages, workspace & liquid glass
-│   ├── hooks/                     # Bulk scan queue, backoff polling, history persistence
-│   ├── lib/                       # Syntax/disposable/role rules & .xlsx exporter
-│   ├── utils/                     # Local contact normalization (Title Case, E.164 phone)
-│   └── workers/xlsxWorker.ts      # Off-main-thread Excel/CSV parser (up to 5,000 rows)
-├── backend/                       # Optional self-hosted Port-25 Docker/Express daemon
-├── public/                        # robots.txt, sitemap.xml, llms.txt, site.webmanifest, OG & PWA icons
-├── agents/                        # Engineering rules, architecture notes & audit protocols
-├── vercel.json                    # Security headers, cache rules & SPA rewrites
-└── .github/
-    └── workflows/
-        ├── ci.yml                 # Lint, static guards, test suite & Vite build
-        ├── leadpure-check.yml     # Port-25 workflow dispatcher with Port-25 gate & retries
-        └── cleanup-results.yml    # Weekly Sunday cron pruning results > 7 days
+```bash
+printf 'someone@example.com\n' > emails.txt && node engine/probe.mjs emails.txt result.json
 ```
 
----
+## Testing and how changes ship
 
-## Security, Privacy & Support
+- **CI** (`ci.yml`): TypeScript, offline test suites, production build, and repository guards (no en/em dashes, ESM import extensions in `api/`).
+- **Engine changes** go to a `staging/*` branch first. Its workflow runs the changed engine on the ground-truth set twice, and the change is merged only with zero dangerous errors (a dead mailbox called `SAFE`, or a live one called `INVALID`).
+- **Live acceptance suite** and results: [`docs/RELIABILITY_PLAN.md`](docs/RELIABILITY_PLAN.md).
 
-- **Security Policy:** See [SECURITY.md](./SECURITY.md) for data-flow boundaries, input sanitization, HSTS/security headers, and private disclosure steps.
-- **Audit Ledger:** See [AUDIT_V14.md](./AUDIT_V14.md) for historical defect resolution and determinism verification records.
-- **Optional Dedicated SMTP Node:** See [backend/README.md](./backend/README.md) if hosting your own Port-25 Docker service instead of GitHub Actions runners.
-- **Support Development:** [Patreon](https://www.patreon.com/c/ossamamehmood) &bull; Built by [Ossama Mahmood](https://ossamamehmood.com)
+## Known limits
+
+- Consumer Outlook/Hotmail and Yahoo mailboxes come back `UNKNOWN`: those providers answer yes to every address, so a check over SMTP cannot prove anything.
+- Some GitHub runner IPs are on spam blocklists. Servers that refuse them produce honest `UNKNOWN`s, which are re-checked later from a different runner.
+- The sender domain `leadpure.ai` has no DNS records, so strict servers reject the first sender identity. The second identity covers this.
+- GitHub runs scheduled workflows late on quiet repositories; the API starts overdue re-checks itself when the dashboard is open.
+
+## Security and privacy
+
+See [SECURITY.md](SECURITY.md). Names, phones and other columns stay in your browser. Only email addresses are sent to the checker, and temporary results are deleted after 7 days.
+
+## License
+
+MIT for LeadPure's own code. Reacher is referenced for its method only; its code is not included.
