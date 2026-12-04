@@ -111,7 +111,7 @@ kick_fast_recheck() {
   if [ "${wait:-0}" -gt 0 ] 2>/dev/null; then
     echo "UNKNOWN address(es) in this run; first re-check runs in ~${wait} min."
     gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/recheck-queue.yml/dispatches" \
-      -f ref=main -f "inputs[wait_minutes]=${wait}" >/dev/null 2>&1 \
+      -f ref=main -f "inputs[wait_minutes]=${wait}" -f "inputs[prefer_scan]=${REQUEST_ID}" >/dev/null 2>&1 \
       || echo "::warning title=Re-check not started::the cron drain will pick these up later"
   fi
 }

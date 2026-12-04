@@ -22,6 +22,11 @@ on:
         required: false
         default: ''
         type: string
+      prefer_scan:
+        description: 'Take this scan request_id first, then fill with other due items (set by a finished check)'
+        required: false
+        default: ''
+        type: string
       wait_minutes:
         description: 'Wait this many minutes before draining (fast re-check from a finished run)'
         required: false
@@ -66,6 +71,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCE_DUE: ${{ inputs.force_due }}
           SCAN_ID: ${{ inputs.scan_id }}
+          PREFER_SCAN: ${{ inputs.prefer_scan }}
         run: |
           set -euo pipefail
           git config --global user.name "leadpure-engine"
@@ -95,9 +101,13 @@ jobs:
               --force-due "${FORCE_DUE:-false}"
               --repo-dir .
               --out-emails ../batch_emails.txt
+              --out-remaining ../remaining.txt
             )
             if [ -n "${SCAN_ID:-}" ]; then
               SELECT_ARGS+=(--scan-id "${SCAN_ID}")
+            fi
+            if [[ "${PREFER_SCAN:-}" =~ ^lp_[0-9]+_[0-9a-f]+$ ]]; then
+              SELECT_ARGS+=(--prefer-scan "${PREFER_SCAN}")
             fi
             node ../main-src/engine/recheck-queue.mjs "${SELECT_ARGS[@]}"
 
@@ -181,3 +191,14 @@ jobs:
               process.exit(1);
             })();
           '
+
+          # v1.9: more due items than one batch holds: start the next drain right away (no
+          # wait) instead of leaving them to the late cron. The concurrency group runs it
+          # after this one, and the dispatch lease keeps items from being sent twice.
+          REMAINING=$(cat ../remaining.txt 2>/dev/null || echo 0)
+          if [ -z "${SCAN_ID:-}" ] && [ "${FORCE_DUE:-false}" != "true" ] && [ "${REMAINING:-0}" -gt 0 ] 2>/dev/null; then
+            echo "${REMAINING} more due item(s); starting the next drain now."
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/recheck-queue.yml/dispatches" \
+              -f ref=main -f "inputs[prefer_scan]=${PREFER_SCAN:-}" >/dev/null \
+              || echo "::warning title=Next drain not started::the cron drain will pick these up"
+          fi
