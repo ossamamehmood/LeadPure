@@ -19,7 +19,7 @@ on:
         default: ''
         type: string
       emails:
-        description: 'Emails to verify, one per line'
+        description: 'Emails to verify, one per line (or one sealed "lp1:" block)'
         required: true
         type: string
       is_recheck:
@@ -31,6 +31,7 @@ on:
 permissions:
   contents: write
   actions: write # v1.6: start the re-check drain early for runner-refused addresses
+  id-token: write # v1.7: prove to the LeadPure API that this is our own workflow, to get sealing keys
 
 jobs:
   probe_1:

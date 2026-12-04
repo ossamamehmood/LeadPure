@@ -12,8 +12,17 @@ fi
 
 sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 >/dev/null 2>&1 || true
 
-printf '%s\n' "$EMAILS_INPUT" > emails.txt
-wc -l emails.txt
+# v1.7: the API seals the address list when sealing is on (input starts with "lp1:").
+# engine/seal.mjs opens it with this request's key, fetched with the run's OIDC token.
+# When the input was sealed, every file this run writes is sealed too.
+INPUT_MODE=$(node engine/seal.mjs open-input emails.txt)
+if [ "$INPUT_MODE" = "sealed" ]; then
+  export LEADPURE_SEALED=1
+  echo "Input sealed; results will be stored sealed."
+else
+  export LEADPURE_SEALED=0
+fi
+wc -l < emails.txt | sed 's/^/addresses: /'
 
 node engine/probe.mjs emails.txt result.json
 if [ ! -s "$GITHUB_WORKSPACE/result.json" ]; then
@@ -65,7 +74,8 @@ apply_changes() {
       echo "Result already published at ${TARGET_PATH} by an earlier run; keeping it (duplicate run discarded)."
       return 0
     fi
-    cp "$GITHUB_WORKSPACE/result.json" "$TARGET_PATH"
+    node "$GITHUB_WORKSPACE/engine/seal.mjs" write-result \
+      "$GITHUB_WORKSPACE/result.json" "$TARGET_PATH" "$REQUEST_ID" "$LEADPURE_SEALED"
     node "$GITHUB_WORKSPACE/engine/recheck-queue.mjs" enqueue \
       --request-id "$REQUEST_ID" \
       --chunk-index "${CHUNK_INDEX:-}" \

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { getKeys, openText, wrap, isSealedWrapper, QUEUE_LABEL, requestLabel } from './seal.mjs';
 
 // v1.6: three re-checks instead of two. The first one depends on WHY the address was
 // UNKNOWN: a blocklist refusal of the runner's IP (Spamhaus, Cloudmark...) is retried
@@ -34,19 +35,57 @@ export const QUEUE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 export const QUEUE_RELATIVE_PATH = path.join('recheck-queue', 'queue.json');
 export const BATCHES_RELATIVE_DIR = path.join('recheck-queue', 'batches');
 
-export function readJsonSafe(filePath, fallback = null) {
+// v1.7 sealed storage. Files on the public results branch may be sealed wrappers
+// ({ lpSealed: 1, data: "lp1:..." }, see engine/seal.mjs). The CLI loads the keys it
+// needs into this keyring before running the (synchronous) queue logic.
+//   queue.json, batches/*            -> key "queue"
+//   results/<requestId>[/chunk-N]    -> key "req:<requestId>"
+// A sealed file is always written back sealed. With sealMode on, plain files are
+// sealed when rewritten (this is how existing plain files migrate).
+const keyring = new Map();
+const sealedPaths = new Set();
+let sealMode = false;
+export function setSealing({ keys = {}, mode = false } = {}) {
+  keyring.clear();
+  for (const [label, key] of Object.entries(keys)) if (key) keyring.set(label, key);
+  sealedPaths.clear();
+  sealMode = !!mode;
+}
+
+export function peekSealed(filePath) {
   try {
-    if (!fs.existsSync(filePath)) return fallback;
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    return isSealedWrapper(JSON.parse(fs.readFileSync(filePath, 'utf8')));
   } catch {
-    return fallback;
+    return false;
   }
 }
 
-export function writeJsonAtomic(filePath, obj) {
+export function readJsonSafe(filePath, fallback = null, label = null) {
+  let parsed;
+  try {
+    if (!fs.existsSync(filePath)) return fallback;
+    parsed = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return fallback;
+  }
+  if (!isSealedWrapper(parsed)) return parsed;
+  // Never fall back for a sealed file: the caller would overwrite it with an empty value.
+  const key = label ? keyring.get(label) : null;
+  if (!key) throw new Error(`sealed file ${path.basename(filePath)} but no key loaded`);
+  sealedPaths.add(path.resolve(filePath));
+  return JSON.parse(openText(key, parsed.data));
+}
+
+export function writeJsonAtomic(filePath, obj, label = null) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  let body = obj;
+  if (label && (sealMode || sealedPaths.has(path.resolve(filePath)))) {
+    const key = keyring.get(label);
+    if (!key) throw new Error(`refusing to write ${path.basename(filePath)} unsealed: no key loaded`);
+    body = wrap(key, obj);
+  }
   const tmp = `${filePath}.tmp.${process.pid}`;
-  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2));
+  fs.writeFileSync(tmp, JSON.stringify(body, null, body === obj ? 2 : 0));
   fs.renameSync(tmp, filePath);
 }
 
@@ -283,7 +322,7 @@ export function applyBatchResults(queueRaw, { repoDir, batchId, probeResults = [
   }
 
   const batchMetaPath = repoDir ? path.join(repoDir, BATCHES_RELATIVE_DIR, `${batchId}.json`) : null;
-  const batchMeta = batchMetaPath ? readJsonSafe(batchMetaPath, null) : null;
+  const batchMeta = batchMetaPath ? readJsonSafe(batchMetaPath, null, QUEUE_LABEL) : null;
   const batchItemIds = new Set(Array.isArray(batchMeta?.itemIds) ? batchMeta.itemIds : []);
 
   let resolvedCount = 0;
@@ -291,12 +330,12 @@ export function applyBatchResults(queueRaw, { repoDir, batchId, probeResults = [
   let exhaustedCount = 0;
   const dirtyFiles = new Map(); // filePath -> array
 
-  const loadResultArray = (filePath) => {
-    if (dirtyFiles.has(filePath)) return dirtyFiles.get(filePath);
-    const parsed = readJsonSafe(filePath, null);
+  const loadResultArray = (filePath, label) => {
+    if (dirtyFiles.has(filePath)) return dirtyFiles.get(filePath).arr;
+    const parsed = readJsonSafe(filePath, null, label);
     if (!parsed) return null;
     const arr = Array.isArray(parsed) ? parsed : [parsed];
-    dirtyFiles.set(filePath, arr);
+    dirtyFiles.set(filePath, { arr, label });
     return arr;
   };
 
@@ -373,7 +412,7 @@ export function applyBatchResults(queueRaw, { repoDir, batchId, probeResults = [
 
       for (const scanRef of scanRefs) {
         const targetPath = getScanResultFilePath(repoDir, scanRef);
-        const arr = loadResultArray(targetPath);
+        const arr = loadResultArray(targetPath, requestLabel(scanRef.requestId));
         if (!arr) continue;
 
         for (let i = 0; i < arr.length; i++) {
@@ -429,8 +468,8 @@ export function applyBatchResults(queueRaw, { repoDir, batchId, probeResults = [
   }
 
   if (repoDir) {
-    for (const [filePath, arr] of dirtyFiles.entries()) {
-      writeJsonAtomic(filePath, arr);
+    for (const [filePath, { arr, label }] of dirtyFiles.entries()) {
+      writeJsonAtomic(filePath, arr, label);
     }
   }
 
@@ -457,11 +496,55 @@ function parseCliArgs(argv) {
 }
 
 const isCli = process.argv[1] && path.resolve(process.argv[1]).endsWith('recheck-queue.mjs');
+// Loads the keys a CLI command needs. Sealing is on when this run's input was sealed
+// (LEADPURE_SEALED=1, set by run-ci-probe.sh) or the stored queue already is.
+async function loadSealKeys(cmd, queuePath, repoDir, opts) {
+  const mode = process.env.LEADPURE_SEALED === '1' || peekSealed(queuePath);
+  const labels = new Set();
+  if (mode) labels.add(QUEUE_LABEL);
+  if (cmd === 'enqueue' && (mode || peekSealed(path.join(repoDir, 'results', `${opts['request-id']}.json`)))) {
+    labels.add(requestLabel(opts['request-id']));
+  }
+  if (labels.size) setSealing({ keys: await getKeys([...labels]), mode });
+  else setSealing({ mode: false });
+  if (cmd === 'apply') {
+    // Result files of every scan linked to this batch.
+    const queue = readJsonSafe(queuePath, { items: [] }, QUEUE_LABEL);
+    const batchMetaPath = path.join(repoDir, BATCHES_RELATIVE_DIR, `${opts.batch}.json`);
+    const meta = readJsonSafe(batchMetaPath, null, QUEUE_LABEL);
+    const metaIds = new Set(Array.isArray(meta?.itemIds) ? meta.itemIds : []);
+    const files = [];
+    for (const e of Array.isArray(queue?.items) ? queue.items : []) {
+      if (e?.pendingBatchId !== opts.batch && !metaIds.has(e?.id)) continue;
+      const refs = Array.isArray(e.scans) && e.scans.length ? e.scans : [{ requestId: e.scanId, chunkIndex: e.chunkIndex }];
+      for (const r of refs) if (r?.requestId) files.push([r.requestId, getScanResultFilePath(repoDir, r)]);
+    }
+    const need = [...new Set(files.filter(([, f]) => mode || peekSealed(f)).map(([id]) => requestLabel(id)))]
+      .filter((l) => !keyring.has(l));
+    if (need.length) {
+      const extra = await getKeys(need);
+      setSealing({ keys: { ...Object.fromEntries(keyring), ...extra }, mode });
+    }
+  }
+}
+
 if (isCli) {
   const [cmd, ...rest] = process.argv.slice(2);
+  try {
+    await runCli(cmd, rest);
+  } catch (err) {
+    console.error(`recheck-queue ${cmd}: ${err.message}`);
+    process.exit(1);
+  }
+}
+
+async function runCli(cmd, rest) {
   const opts = parseCliArgs(rest);
   const repoDir = path.resolve(opts['repo-dir'] || '.');
   const queuePath = path.join(repoDir, QUEUE_RELATIVE_PATH);
+  if (cmd === 'enqueue' || cmd === 'select' || cmd === 'apply') {
+    await loadSealKeys(cmd, queuePath, repoDir, opts);
+  }
 
   if (cmd === 'enqueue') {
     const requestId = opts['request-id'];
@@ -472,14 +555,14 @@ if (isCli) {
       process.exit(2);
     }
     const probeResults = readJsonSafe(resultsFile, []);
-    const currentQueue = readJsonSafe(queuePath, { version: 1, items: [] });
+    const currentQueue = readJsonSafe(queuePath, { version: 1, items: [] }, QUEUE_LABEL);
     const { queue, addedCount, linkedCount } = enqueueUnknowns(currentQueue, {
       requestId,
       chunkIndex,
       results: probeResults
     });
     if (addedCount > 0 || linkedCount > 0 || fs.existsSync(queuePath)) {
-      writeJsonAtomic(queuePath, queue);
+      writeJsonAtomic(queuePath, queue, QUEUE_LABEL);
     }
     console.log(`recheck-queue enqueue: added=${addedCount} linked=${linkedCount} total=${queue.items.length}`);
   } else if (cmd === 'fast-count') {
@@ -495,7 +578,7 @@ if (isCli) {
       console.error('usage: recheck-queue.mjs select --batch <batchId> [--limit 25] [--force-due true] [--scan-id <id>] [--repo-dir <dir>] [--out-emails <file>]');
       process.exit(2);
     }
-    const currentQueue = readJsonSafe(queuePath, { version: 1, items: [] });
+    const currentQueue = readJsonSafe(queuePath, { version: 1, items: [] }, QUEUE_LABEL);
     const { queue, stats, batch } = selectDueBatch(currentQueue, {
       batchId,
       limit: Number(opts.limit || MAX_DRAIN_BATCH_SIZE),
@@ -503,8 +586,8 @@ if (isCli) {
       targetScanId: opts['scan-id'] || ''
     });
     if (batch.emails.length > 0) {
-      writeJsonAtomic(queuePath, queue);
-      writeJsonAtomic(path.join(repoDir, BATCHES_RELATIVE_DIR, `${batchId}.json`), batch);
+      writeJsonAtomic(queuePath, queue, QUEUE_LABEL);
+      writeJsonAtomic(path.join(repoDir, BATCHES_RELATIVE_DIR, `${batchId}.json`), batch, QUEUE_LABEL);
     }
     if (opts['out-emails']) {
       fs.writeFileSync(opts['out-emails'], batch.emails.join('\n'));
@@ -521,15 +604,15 @@ if (isCli) {
       process.exit(2);
     }
     const probeResults = readJsonSafe(resultsFile, []);
-    const currentQueue = readJsonSafe(queuePath, { version: 1, items: [] });
+    const currentQueue = readJsonSafe(queuePath, { version: 1, items: [] }, QUEUE_LABEL);
     const summary = applyBatchResults(currentQueue, {
       repoDir,
       batchId,
       probeResults
     });
-    writeJsonAtomic(queuePath, summary.queue);
+    writeJsonAtomic(queuePath, summary.queue, QUEUE_LABEL);
     if (fs.existsSync(resultsFile)) {
-      writeJsonAtomic(path.join(repoDir, BATCHES_RELATIVE_DIR, `${batchId}-result.json`), probeResults);
+      writeJsonAtomic(path.join(repoDir, BATCHES_RELATIVE_DIR, `${batchId}-result.json`), probeResults, QUEUE_LABEL);
     }
     console.log(
       `recheck-queue apply: updated=${summary.updatedCount} resolved=${summary.resolvedCount} exhausted=${summary.exhaustedCount} files=${summary.updatedFileCount}`

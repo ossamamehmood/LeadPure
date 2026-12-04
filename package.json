@@ -1,7 +1,7 @@
 {
   "name": "leadpure-ai",
   "private": true,
-  "version": "16.0.0",
+  "version": "17.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "node engine/tests/verdict-logic.test.mjs && node engine/tests/smtp-session.test.mjs && node engine/tests/recheck-queue.test.mjs && tsx tests/api.test.ts"
+    "test": "node engine/tests/verdict-logic.test.mjs && node engine/tests/smtp-session.test.mjs && node engine/tests/recheck-queue.test.mjs && tsx tests/api.test.ts && tsx tests/seal.test.ts"
   },
   "engines": {
     "node": "22.x"

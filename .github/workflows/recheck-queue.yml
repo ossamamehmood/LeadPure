@@ -31,6 +31,7 @@ on:
 permissions:
   contents: write
   actions: write
+  id-token: write # v1.7: fetch sealing keys from the LeadPure API (sealed queue)
 
 concurrency:
   group: recheck-queue-drain
@@ -126,12 +127,20 @@ jobs:
           fi
 
           DISPATCH_COUNT=$(wc -l < ../batch_emails.txt | tr -d ' ')
+          DISPATCH_COUNT=$((DISPATCH_COUNT + 1))
           echo "Dispatching recheck batch ${BATCH_ID} (items dispatched = ${DISPATCH_COUNT})"
 
-          BATCH_ID="$BATCH_ID" node -e '
+          # v1.7: a sealed queue means sealing is on, so the batch goes out sealed too.
+          if node -e 'const j=JSON.parse(require("fs").readFileSync("recheck-queue/queue.json","utf8"));process.exit(j&&j.lpSealed===1?0:1)'; then
+            node ../main-src/engine/seal.mjs seal-text "$BATCH_ID" ../batch_emails.txt > ../batch_input.txt
+          else
+            cp ../batch_emails.txt ../batch_input.txt
+          fi
+
+          BATCH_ID="$BATCH_ID" DISPATCH_COUNT="$DISPATCH_COUNT" node -e '
             const fs = require("node:fs");
-            const emails = fs.readFileSync("../batch_emails.txt", "utf8").trim();
-            const count = emails ? emails.split(/\r?\n/).length : 0;
+            const emails = fs.readFileSync("../batch_input.txt", "utf8").trim();
+            const count = Number(process.env.DISPATCH_COUNT || 0);
             const payload = {
               ref: "main",
               inputs: {

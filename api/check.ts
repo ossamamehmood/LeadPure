@@ -234,7 +234,7 @@ async function fetchRecheckQueue(repoOwner: string, repoName: string, token?: st
       : `https://raw.githubusercontent.com/${repoOwner}/${repoName}/results/recheck-queue/queue.json`;
     const res = await fetchGithubContent(queueUrl, token, true);
     if (!res.ok) return null;
-    const data: any = await res.json();
+    const data: any = await readStoredJson(res, QUEUE_LABEL);
     if (!Array.isArray(data?.items)) return null;
     await maybeKickRecheckDrain(repoOwner, repoName, token, data);
     return data;
@@ -338,9 +338,12 @@ async function dispatchWorkflow(
   chunkIndex?: number
 ) {
   const dispatchUrl = `https://api.github.com/repos/${repoOwner}/${repoName}/actions/workflows/${workflowFile}/dispatches`;
+  // v1.7: with LEADPURE_SEAL_KEY set, the list goes out sealed with this request's key,
+  // so it never shows up in the public workflow run (inputs and step env are visible).
+  const master = masterKey();
   const inputs: Record<string, string> = {
     request_id: requestId,
-    emails: emailsText
+    emails: master ? sealText(deriveKey(master, requestLabel(requestId)), emailsText) : emailsText
   };
   if (typeof chunkIndex === 'number') {
     inputs.chunk_index = String(chunkIndex);
@@ -491,6 +494,12 @@ async function inspectTargetFailure(params: {
 }
 
 import { isAllowedOrigin, clientIp, takeRateToken, activeProbeRuns, MAX_ACTIVE_RUNS } from './_lib/guard.js';
+import { masterKey, deriveKey, requestLabel, QUEUE_LABEL, sealText, openStored, verifyGithubOidc } from './_lib/seal.js';
+
+// v1.7: stored files may be sealed (see api/_lib/seal.ts). Plain files pass through.
+async function readStoredJson(res: Response, label: string): Promise<any> {
+  return openStored(await res.json(), label, masterKey());
+}
 
 export default async function handler(req: any, res: any) {
     res.setHeader('Cache-Control', 'no-store, max-age=0');
@@ -571,7 +580,7 @@ export default async function handler(req: any, res: any) {
             ui_reason: `Failed to fetch chunk ${chunk} (HTTP ${chunkRes.status})`
           });
         }
-        const rawJson: any = await chunkRes.json();
+        const rawJson: any = await readStoredJson(chunkRes, requestLabel(String(requestId)));
         const resultArray = Array.isArray(rawJson) ? rawJson : [rawJson];
         let mappedList = await mapProbeResults(resultArray);
         const needsQueueMerge =
@@ -598,7 +607,7 @@ export default async function handler(req: any, res: any) {
         const singleRes = await fetchGithubContent(singleUrl, token, true);
 
         if (singleRes.ok) {
-          const rawJson: any = await singleRes.json();
+          const rawJson: any = await readStoredJson(singleRes, requestLabel(String(requestId)));
           const resultArray = Array.isArray(rawJson) ? rawJson : [rawJson];
           let mappedList = await mapProbeResults(resultArray);
           if (
@@ -654,7 +663,7 @@ export default async function handler(req: any, res: any) {
             targetUrl: singleUrl
           });
           if (singleFailure.recoveredRes) {
-            const rawJson: any = await singleFailure.recoveredRes.json();
+            const rawJson: any = await readStoredJson(singleFailure.recoveredRes, requestLabel(String(requestId)));
             const resultArray = Array.isArray(rawJson) ? rawJson : [rawJson];
             const mappedList = await mapProbeResults(resultArray);
             const primaryMapped = mappedList[0] || {};
@@ -770,7 +779,7 @@ export default async function handler(req: any, res: any) {
           : `https://raw.githubusercontent.com/${repoOwner}/${repoName}/results/results/${requestId}/chunk-0.json`;
         const cRes = await fetchGithubContent(cUrl, token, true);
         if (cRes.ok) {
-          const rawJson: any = await cRes.json();
+          const rawJson: any = await readStoredJson(cRes, requestLabel(String(requestId)));
           const resultArray = Array.isArray(rawJson) ? rawJson : [rawJson];
           const mappedList = await mapProbeResults(resultArray);
           return res.json({
@@ -809,6 +818,35 @@ export default async function handler(req: any, res: any) {
   // -------------------------------------------------------------
   if (req.method === 'POST') {
     const { email, emails, action, requestId: existingReqId, chunkIndex } = req.body || {};
+
+    // v1.7: POST /api/check?mode=seal-keys, called only by this repository's own check
+    // and re-check workflows on main. They prove it with a GitHub Actions OIDC token
+    // (no browser Origin, so this comes before the Origin guard). Answers per-request
+    // keys derived from LEADPURE_SEAL_KEY, never the master key itself.
+    if (req.query?.mode === 'seal-keys') {
+      const master = masterKey();
+      if (!master) return res.status(503).json({ error: 'sealing is not enabled' });
+      const auth = String(req.headers?.authorization || '');
+      const jwt = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+      let check;
+      try {
+        check = await verifyGithubOidc(jwt, { repository: `${repoOwner}/${repoName}` });
+      } catch {
+        return res.status(502).json({ error: 'could not verify token' });
+      }
+      if (!check.ok) return res.status(403).json({ error: `token refused: ${check.reason}` });
+      const ids: string[] = Array.isArray(req.body?.ids) ? req.body.ids.map(String) : [];
+      if (ids.length > 200 || ids.some((id) => !isValidRequestId(id))) {
+        return res.status(400).json({ error: 'invalid ids' });
+      }
+      const keys: Record<string, string> = {};
+      for (const id of ids) keys[id] = deriveKey(master, requestLabel(id)).toString('base64');
+      res.setHeader('Cache-Control', 'no-store');
+      return res.json({
+        keys,
+        ...(req.body?.queue ? { queue: deriveKey(master, QUEUE_LABEL).toString('base64') } : {})
+      });
+    }
 
     if (!token) {
       return res.json({
