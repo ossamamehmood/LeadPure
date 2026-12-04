@@ -95,3 +95,30 @@ Probe step: 24 s and 36 s on v1.3.4, 23 s and 27 s on v1.4.0. Every accepted add
 got its control answer in the same session (`debug.control_same_session`), so each one
 used one SMTP connection instead of two. Files: `staging/stage_v140_a`, `_b`,
 `staging/stage_v134bench_a`, `_b` on the `results` branch.
+
+## 6. Engine v1.5.0 and the 100-address comparison with Reacher
+
+The full method and numbers are in [`COMPARISON_REPORT.md`](COMPARISON_REPORT.md) (real
+leads masked; the unmasked report is in the owner's private Reacher repo). Summary:
+
+| Measure | Result |
+|---|---|
+| Exact match, LeadPure v1.5 vs Reacher (4 pairings) | 90 to 92 / 100 |
+| LeadPure INVALID where Reacher said SAFE | 0 in every pairing |
+| LeadPure SAFE where Reacher said INVALID | 1, a Reacher error (no MX found, check skipped; Reacher's own second run said SAFE) |
+| Ground truth (17 known addresses) | LeadPure 16/17 in both runs, 0 dangerous; Reacher 15/17 and 17/17 |
+| Same verdict on two runs | LeadPure 98/100, Reacher 97/100 |
+| Time for 100 addresses | LeadPure about 190 s, Reacher about 10 min |
+
+What v1.5.0 changed, from that evidence:
+
+- Identity A was `verify@leadpure.ai`, but `leadpure.ai` does not exist (NXDOMAIN), so servers
+  that check the sender's domain answered "Domain not found". It is now
+  `verify@leadpureai.vercel.app`, which resolves and publishes no SPF of its own. Next step 1
+  in section 5 is done this way, at no cost.
+- A refusal of our greeting or sender (EHLO/HELO/MAIL FROM 5xx) is retried as identity B, and
+  INVALID confirmation always uses "the other" identity.
+- Outlook.com/Hotmail `550 5.5.0 ... mailbox unavailable (S2017062302)` and Yahoo/AOL "doesn't
+  have a ... account" count as user-unknown (still two identities). Three made-up Outlook.com
+  and Hotmail addresses went from UNKNOWN to INVALID; Reacher left all three UNKNOWN.
+- Tests: 56 verdict checks (8 new), 8 session checks, 23 API checks.
