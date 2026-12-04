@@ -22,7 +22,7 @@ export function LeadUpload({ onDrop }: LeadUploadProps) {
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-10 sm:space-y-12 py-2 sm:py-6">
-      {/* Benefit Overview Cards (Technical details: RFC 5321 Port 25 + catch-all probe + 100-email CI chunks) */}
+      {/* Benefit Overview Cards (Technical details: RFC 5321 Port 25 + catch-all probe + live batches: 10 first, then 40, six at once) */}
       <StaggerGroup className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-7" staggerDelay={0.07}>
         <StaggerItem>
           <GlossyCard className="p-6 sm:p-7 rounded-2xl sm:rounded-3xl h-full">

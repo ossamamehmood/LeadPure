@@ -184,11 +184,29 @@ export async function mapProbeResults(resultArray: any[]) {
       ui_reason,
       evidence: buildEvidence(item),
       didYouMean: typeof item.misc?.did_you_mean === 'string' && item.misc.did_you_mean ? item.misc.did_you_mean : undefined,
+      // v1.8: UNKNOWN only because this GitHub machine was refused or could not connect.
+      // The page retries these at once on a fresh machine instead of making anyone wait.
+      retryNow: verdict === 'UNKNOWN' && shouldRetryOnFreshRunner(item),
       raw: item
     };
   }));
 }
 
+
+// Same rule as engine/recheck-queue.mjs (RUNNER_IP_BLOCKLISTED_PATTERN), plus connection
+// failures of this runner. Evidence: blocklist refusals cleared on a fresh runner, while
+// refusals of every GitHub runner (no reverse DNS, IONOS banner) did not, so those are excluded.
+const RUNNER_REFUSED = /spamhaus|cloudmark|blocked using|blocklist|blacklist|dnsbl|\bSBL\b|\bRBL\b|barracuda|dynamic reputation/i;
+// Labels engine/probe.mjs records when the socket itself fails (not a server's answer).
+const RUNNER_CONNECT_FAIL = /^(session_timeout|connection_closed|ECONNRESET|ETIMEDOUT|ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|EPIPE)$/;
+const EVERY_RUNNER_REFUSED = /reverse (dns|hostname)|rdns|ptr record|cloudfilter|ionos/i;
+export function shouldRetryOnFreshRunner(item: any): boolean {
+  const d = item?.debug || {};
+  const text = [d.rcpt_reply, d.confirm_reply, d.control_reply, d.connect_error, d.banner].filter(Boolean).join(' | ');
+  if (EVERY_RUNNER_REFUSED.test(text)) return false;
+  if (RUNNER_REFUSED.test(text)) return true;
+  return typeof d.connect_error === 'string' && RUNNER_CONNECT_FAIL.test(d.connect_error);
+}
 
 // Plain-language evidence line built only from what the probe actually recorded.
 // Quotes the mail server's own reply; never invents a reason.
@@ -218,13 +236,32 @@ export function buildEvidence(item: any): string {
   return parts.length ? parts.join('; ') + '.' : '';
 }
 
+// Live sheets poll every few seconds. GitHub answers a request with a matching ETag
+// with 304, which does not count against the token's 5,000 calls/hour, so we keep the
+// last body per URL (per warm instance) and replay it on 304.
+const etagCache = new Map<string, { etag: string; body: string; status: number; type: string }>();
+const ETAG_CACHE_MAX = 400;
 async function fetchGithubContent(url: string, token?: string, acceptRaw = false) {
   const headers: Record<string, string> = {
     'User-Agent': 'LeadPure-AI-Engine',
     'Accept': acceptRaw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json'
   };
   if (token) headers['Authorization'] = `Bearer ${token}`;
-  return fetch(url, { headers });
+  const key = `${acceptRaw ? 'raw' : 'json'} ${url}`;
+  const cached = token ? etagCache.get(key) : undefined;
+  if (cached) headers['If-None-Match'] = cached.etag;
+  const res = await fetch(url, { headers });
+  if (res.status === 304 && cached) {
+    return new Response(cached.body, { status: cached.status, headers: { 'content-type': cached.type } });
+  }
+  const etag = res.headers.get('etag');
+  if (token && etag && res.ok) {
+    const body = await res.text();
+    if (etagCache.size >= ETAG_CACHE_MAX) etagCache.delete(etagCache.keys().next().value as string);
+    etagCache.set(key, { etag, body, status: res.status, type: res.headers.get('content-type') || 'application/json' });
+    return new Response(body, { status: res.status, headers: { 'content-type': etagCache.get(key)!.type } });
+  }
+  return res;
 }
 
 async function fetchRecheckQueue(repoOwner: string, repoName: string, token?: string) {
@@ -419,7 +456,19 @@ async function fetchWorkflowRunsList(
   }
 }
 
+let workflowDisabledCache: { at: number; value: boolean } | null = null;
 async function isWorkflowDisabled(
+  repoOwner: string,
+  repoName: string,
+  workflowFile: string,
+  token: string
+): Promise<boolean> {
+  if (workflowDisabledCache && Date.now() - workflowDisabledCache.at < 60_000) return workflowDisabledCache.value;
+  const value = await isWorkflowDisabledUncached(repoOwner, repoName, workflowFile, token);
+  workflowDisabledCache = { at: Date.now(), value };
+  return value;
+}
+async function isWorkflowDisabledUncached(
   repoOwner: string,
   repoName: string,
   workflowFile: string,
@@ -494,6 +543,7 @@ async function inspectTargetFailure(params: {
 }
 
 import { isAllowedOrigin, clientIp, takeRateToken, activeProbeRuns, MAX_ACTIVE_RUNS } from './_lib/guard.js';
+import { planChunks, CHUNK_PLAN_ID, LIVE_CHUNK_SIZE, LIVE_PARALLEL_RUNS } from './_lib/chunkPlan.js';
 import { masterKey, deriveKey, requestLabel, QUEUE_LABEL, sealText, openStored, verifyGithubOidc } from './_lib/seal.js';
 
 // The repository may have been renamed since LEADPURE_REPO_* / REACHER_REPO_* were set.
@@ -734,7 +784,8 @@ export default async function handler(req: any, res: any) {
         if (Array.isArray(dirEntries)) {
           for (const entry of dirEntries) {
             const m = String(entry.name || '').match(/^chunk-(\d+)\.json$/);
-            if (m) completedChunks.push(Number(m[1]));
+            // Batches past chunkCount are the page's instant second try; not part of progress.
+            if (m && Number(m[1]) < (manifestData.chunkCount || 1)) completedChunks.push(Number(m[1]));
           }
         }
       } else if (!token) {
@@ -1002,17 +1053,17 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // Bulk path: Split into chunks of 100 emails, write manifest.json, dispatch first 3 chunks max
+    // Bulk path (v1.8 live sheets): a small first batch so rows appear within ~20 s, then
+    // batches of 40 on up to 6 machines at once. src/utils/chunkPlan.ts must match.
     const requestId = `lp_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
-    const CHUNK_SIZE = 100;
-    const chunks: string[][] = [];
-    for (let i = 0; i < rawList.length; i += CHUNK_SIZE) {
-      chunks.push(rawList.slice(i, i + CHUNK_SIZE));
-    }
+    const plan = planChunks(rawList.length);
+    const CHUNK_SIZE = LIVE_CHUNK_SIZE;
+    const chunks: string[][] = plan.map(([a, b]) => rawList.slice(a, b));
 
     const manifest = {
       requestId,
       version: '14',
+      plan: CHUNK_PLAN_ID,
       totalEmails: rawList.length,
       chunkSize: CHUNK_SIZE,
       chunkCount: chunks.length,
@@ -1033,7 +1084,7 @@ export default async function handler(req: any, res: any) {
         });
       }
 
-      const initialConcurrent = Math.min(3, chunks.length);
+      const initialConcurrent = Math.min(LIVE_PARALLEL_RUNS, chunks.length);
       const dispatchedChunks: number[] = [];
       for (let idx = 0; idx < initialConcurrent; idx++) {
         const dRes = await dispatchWorkflow(

@@ -1,5 +1,6 @@
 import { parsePhoneNumberWithError, CountryCode } from 'libphonenumber-js';
 import { ProcessedContact, ValidationRules } from '../types';
+import { planChunks, CHUNK_PLAN_ID, LIVE_PARALLEL_RUNS } from './chunkPlan';
 
 export interface BulkProgressUpdate {
   progress: number;
@@ -23,6 +24,8 @@ export interface SavedScanState {
   mappings: any;
   rules: ValidationRules;
   rows?: any[];
+  /** v1.8 batch plan id; scans saved before v1.8 have none and used 100-row batches. */
+  plan?: string;
 }
 
 export const LAST_SCAN_STORAGE_KEY = 'leadpure_last_scan_v14';
@@ -237,12 +240,12 @@ export const processContacts = async (
     throw new Error(`Unique email count (${total}) exceeds 5,000 limit per scan.`);
   }
 
-  // Split into 100-email chunks
-  const CHUNK_SIZE = 100;
-  const chunkSlices: string[][] = [];
-  for (let i = 0; i < total; i += CHUNK_SIZE) {
-    chunkSlices.push(emailsToVerify.slice(i, i + CHUNK_SIZE));
-  }
+  // v1.8 live sheets: same split as the server (api/_lib/chunkPlan.ts). A small first
+  // batch so rows appear within ~20 s, then 40-row batches on up to 6 machines at once.
+  // A scan resumed from before v1.8 keeps its old 100-row batches.
+  const planId = resumeContext ? (loadSavedScanState()?.plan || 'legacy-100') : CHUNK_PLAN_ID;
+  const chunkPlan = planChunks(total, planId, 100);
+  const chunkSlices: string[][] = chunkPlan.map(([a, b]) => emailsToVerify.slice(a, b));
   const chunkCount = chunkSlices.length;
 
   let reqId = resumeContext?.requestId || '';
@@ -299,7 +302,8 @@ export const processContacts = async (
       emails: emailsToVerify,
       mappings,
       rules,
-      rows: preProcessedData
+      rows: preProcessedData,
+      plan: CHUNK_PLAN_ID
     });
   } else {
     if (onProgress) {
@@ -332,7 +336,7 @@ export const processContacts = async (
     for (let cIdx = 0; cIdx < chunkCount; cIdx++) {
       const chunkRes = chunkResultsMap.get(cIdx);
       if (!chunkRes) continue;
-      const baseIndex = cIdx * CHUNK_SIZE;
+      const baseIndex = chunkPlan[cIdx][0];
 
       chunkRes.forEach((verificationResult: any, offset: number) => {
         const globalIdx = baseIndex + offset;
@@ -399,10 +403,14 @@ export const processContacts = async (
     };
   };
 
-  // Poll manifest with exponential backoff (5s -> 15s cap), max 20-minute ceiling
+  // Poll every 3 s while batches are running. The ceiling grows with the sheet: about
+  // 4 minutes per round of parallel batches plus 10 minutes of slack (a 5,000-row sheet
+  // is ~21 rounds), never less than 20 minutes.
   const startTime = Date.now();
-  const MAX_WAIT_MS = 1_200_000; // 20 minutes
-  let pollIntervalMs = 5000;
+  const rounds = Math.ceil(chunkCount / LIVE_PARALLEL_RUNS);
+  const MAX_WAIT_MS = Math.max(1_200_000, (rounds * 4 + 10) * 60_000);
+  const POLL_MS = 3000;
+  let pollIntervalMs = POLL_MS;
 
   while (Date.now() - startTime < MAX_WAIT_MS && !signal?.aborted) {
     let madeProgress = false;
@@ -432,6 +440,7 @@ export const processContacts = async (
         // Fetch every newly landed chunk
         for (const cIdx of completedChunks) {
           if (signal?.aborted) break;
+          if (cIdx >= chunkCount) continue; // the instant second-try batch, merged separately
           if (!fetchedChunks.has(cIdx)) {
             dispatchedChunks.add(cIdx);
             failedChunks.delete(cIdx);
@@ -467,9 +476,9 @@ export const processContacts = async (
           }
         }
 
-        // Maintain sliding window: max 3 concurrent chunk runs in-flight
+        // Sliding window: up to LIVE_PARALLEL_RUNS batches on separate machines at once
         let inFlight = [...dispatchedChunks].filter((c) => !fetchedChunks.has(c) && !failedChunks.has(c)).length;
-        for (let nextChunk = 0; nextChunk < chunkCount && inFlight < 3 && !signal?.aborted; nextChunk++) {
+        for (let nextChunk = 0; nextChunk < chunkCount && inFlight < LIVE_PARALLEL_RUNS && !signal?.aborted; nextChunk++) {
           if (!dispatchedChunks.has(nextChunk) && !fetchedChunks.has(nextChunk) && !failedChunks.has(nextChunk)) {
             const dRes = await fetch('/api/check', {
               method: 'POST',
@@ -508,10 +517,11 @@ export const processContacts = async (
         const chunksSettled = fetchedChunks.size + failedChunks.size;
         const pct = Math.max(5, Math.min(100, Math.round((snap.arrivedCount / total) * 100)));
 
+        // Batches differ in size, so estimate from rows per second rather than batches.
         let etaSeconds: number | null = null;
-        if (chunksDone > 0 && chunksSettled < chunkCount) {
-          const avgSecPerChunk = elapsedSec / chunksDone;
-          etaSeconds = Math.max(5, Math.round((chunkCount - chunksSettled) * avgSecPerChunk));
+        if (snap.arrivedCount > 0 && chunksSettled < chunkCount && elapsedSec > 0) {
+          const rowsPerSec = snap.arrivedCount / elapsedSec;
+          etaSeconds = Math.max(5, Math.round((total - snap.arrivedCount) / rowsPerSec));
         }
 
         if (onProgress) {
@@ -554,9 +564,78 @@ export const processContacts = async (
       throw new Error('Pipeline Aborted');
     }
 
-    // Backoff from 5s to 15s when waiting, reset to 5s on progress
-    pollIntervalMs = madeProgress ? 5000 : Math.min(15000, Math.round(pollIntervalMs * 1.35));
+    // Steady 3 s; ease off to 6 s only after a minute with nothing new.
+    pollIntervalMs = madeProgress ? POLL_MS : Math.min(6000, pollIntervalMs + 250);
     await new Promise((r) => setTimeout(r, pollIntervalMs));
+  }
+
+  // v1.8 instant second try. Rows that are UNKNOWN only because a mail server refused this
+  // particular GitHub machine (blocklisted IP) or the connection dropped go out again right
+  // away as one extra batch on a fresh machine, while the person is still on the page.
+  // Rows it settles replace the first answer; anything still UNKNOWN keeps the scheduled
+  // background re-checks.
+  if (!signal?.aborted && reqId) {
+    const retryRows: Array<{ cIdx: number; offset: number; email: string }> = [];
+    for (let cIdx = 0; cIdx < chunkCount; cIdx++) {
+      (chunkResultsMap.get(cIdx) || []).forEach((r: any, offset: number) => {
+        if (r?.retryNow && String(r.status || '').toUpperCase() === 'UNKNOWN') {
+          retryRows.push({ cIdx, offset, email: chunkSlices[cIdx][offset] });
+        }
+      });
+    }
+    const retryList = retryRows.slice(0, 100);
+    if (retryList.length > 0) {
+      const retryIdx = chunkCount; // one extra batch after the planned ones
+      const snap0 = buildArrivedSnapshots();
+      onProgress?.({
+        progress: 99,
+        emailsDone: snap0.arrivedCount,
+        emailsTotal: total,
+        chunksDone: fetchedChunks.size,
+        chunksTotal: chunkCount,
+        etaSeconds: 30,
+        requestId: reqId,
+        validSnapshot: snap0.validSnap,
+        eliminatedSnapshot: snap0.eliminatedSnap,
+        logMessage: `Second try for ${retryList.length} address(es) a mail server refused to answer for this machine...`
+      });
+      try {
+        const dRes = await fetch('/api/check', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'dispatch_chunk', requestId: reqId, chunkIndex: retryIdx, emails: retryList.map((r) => r.email) }),
+          signal
+        });
+        const dData = dRes.ok ? await dRes.json() : null;
+        if (dData && dData.status !== 'failed' && dData.status !== 'error') {
+          const retryDeadline = Date.now() + 240_000;
+          while (Date.now() < retryDeadline && !signal?.aborted) {
+            await new Promise((r) => setTimeout(r, POLL_MS));
+            const cRes = await fetch(`/api/check?requestId=${encodeURIComponent(reqId)}&chunk=${retryIdx}`, { signal });
+            if (!cRes.ok) continue;
+            const cData = await cRes.json();
+            if (cData.status === 'failed' || cData.status === 'error') break;
+            if (cData.status === 'completed' && Array.isArray(cData.results)) {
+              const byEmail = new Map<string, any>();
+              for (const r of cData.results) byEmail.set(String(r.email || r.raw?.input || '').toLowerCase(), r);
+              for (const row of retryList) {
+                const fresh = byEmail.get(row.email.toLowerCase());
+                if (!fresh) continue;
+                const freshVerdict = String(fresh.status || 'UNKNOWN').toUpperCase();
+                // Replace only with a settled answer; a second UNKNOWN keeps the first evidence.
+                if (freshVerdict !== 'UNKNOWN') {
+                  chunkResultsMap.get(row.cIdx)![row.offset] = { ...fresh, resolvedOnRetry: true };
+                }
+              }
+              break;
+            }
+          }
+        }
+      } catch (retryErr: any) {
+        if (retryErr?.name === 'AbortError' || signal?.aborted) throw new Error('Pipeline Aborted');
+        console.warn('[INSTANT_RETRY_ERR]', retryErr);
+      }
+    }
   }
 
   if (signal?.aborted) {
@@ -585,7 +664,7 @@ export const processContacts = async (
     for (let cIdx = 0; cIdx < chunkCount; cIdx++) {
       if (chunkResultsMap.has(cIdx)) continue;
       const chunkFailureMsg = failedChunks.get(cIdx) || 'STILL CHECKING / TIMED OUT - re-run to complete';
-      const baseIndex = cIdx * CHUNK_SIZE;
+      const baseIndex = chunkPlan[cIdx][0];
       chunkSlices[cIdx].forEach((emailVal, offset) => {
         const globalIdx = baseIndex + offset;
         const item = preProcessedData[globalIdx];
