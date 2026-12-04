@@ -328,7 +328,11 @@ export function applyBatchResults(queueRaw, { repoDir, batchId, probeResults = [
     } else {
       entry.status = 'pending';
       const fallbackSecond = new Date(Date.parse(entry.createdAt || nowIso) + SECOND_RECHECK_DELAY_MS).toISOString();
-      entry.nextAttemptAt = (Array.isArray(entry.scheduledFor) && entry.scheduledFor[1]) || fallbackSecond;
+      const plannedSecond = (Array.isArray(entry.scheduledFor) && entry.scheduledFor[1]) || fallbackSecond;
+      // Never schedule the final attempt sooner than the planned 1h->24h spacing after
+      // the attempt that actually ran (a stalled queue must not burn it immediately).
+      const minGapIso = new Date(nowMs + (SECOND_RECHECK_DELAY_MS - FIRST_RECHECK_DELAY_MS)).toISOString();
+      entry.nextAttemptAt = Date.parse(plannedSecond) > Date.parse(minGapIso) ? plannedSecond : minGapIso;
     }
     updatedCount++;
 

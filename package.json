@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "tsx test-engine.ts",
+    "test": "node engine/tests/verdict-logic.test.mjs && tsx test-engine.ts",
     "test:acceptance": "tsx test-acceptance.ts",
     "test-engine": "tsx test-determinism.ts"
   },
