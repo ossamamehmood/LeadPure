@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>LeadPure film</title>
+<title>LeadPure launch film</title>
 <style>
 /*__FONTS__*/
 :root { --bg:#07080F; --ink:#F8FAFC; --mute:#94A3B8; --line:rgba(255,255,255,.10);
@@ -58,7 +58,9 @@ svg.wire { position:absolute; inset:0; width:1920px; height:1080px; overflow:vis
 
   <!-- A1: the bounce -->
   <div class="layer" id="A1"><div class="cam" id="A1cam">
-    <div class="display" id="A1title" style="position:absolute;left:160px;top:210px;font-size:112px;width:1600px"></div>
+    <div class="display" id="A1title" style="position:absolute;left:160px;top:190px;font-size:128px;width:1600px"></div>
+    <div class="display" id="A1title2" style="position:absolute;left:160px;top:340px;font-size:128px;width:1600px"></div>
+    <div id="A1send" style="position:absolute;left:160px;top:770px;height:96px;padding:0 44px;border-radius:48px;display:flex;align-items:center;gap:16px;font-size:38px;font-weight:800;color:#fff;background:linear-gradient(180deg,rgba(10,12,24,.2),rgba(10,12,24,.32)),linear-gradient(90deg,#02FEDC,#5A5CFF 50%,#F502FD);box-shadow:0 18px 40px -12px rgba(90,92,255,.6),inset 0 1px 0 rgba(255,255,255,.4)"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22 11 13 2 9 22 2z"/></svg>Send</div>
     <div class="glass" id="A1inbox" style="left:1340px;top:610px;width:360px;height:220px">
       <div class="tag" style="position:absolute;left:38px;top:36px">Recipient</div>
       <div class="mono" style="position:absolute;left:38px;top:84px;font-size:30px">old.lead@</div>
@@ -68,6 +70,7 @@ svg.wire { position:absolute; inset:0; width:1920px; height:1080px; overflow:vis
     <div class="reply" id="A1err" style="left:1080px;top:520px;color:var(--invalid)"><b>550</b>&nbsp;Mailbox does not exist</div>
   </div></div>
 
+  <div id="flash" style="position:absolute;inset:0;background:radial-gradient(circle at 1420px 640px, rgba(251,113,133,.55), rgba(251,113,133,0) 60%);opacity:0;pointer-events:none;z-index:40"></div>
   <!-- A2: reputation falls -->
   <div class="layer" id="A2"><div class="cam" id="A2cam">
     <div class="display" id="A2title" style="position:absolute;left:160px;top:180px;font-size:96px;width:900px"></div>
@@ -89,9 +92,12 @@ svg.wire { position:absolute; inset:0; width:1920px; height:1080px; overflow:vis
 
   <!-- B: brand -->
   <div class="layer" id="B"><div class="cam" id="Bcam">
+    <div id="Bburst" style="position:absolute;left:960px;top:440px;width:1600px;height:1600px;margin:-800px 0 0 -800px;border-radius:50%;background:radial-gradient(circle, rgba(255,255,255,.55) 0%, rgba(2,254,220,.28) 18%, rgba(90,92,255,.18) 36%, rgba(245,2,253,.10) 52%, rgba(0,0,0,0) 70%);opacity:0"></div>
+    <div id="Bring" style="position:absolute;left:960px;top:440px;border-radius:50%;border:3px solid rgba(255,255,255,.7);opacity:0"></div>
+    <div class="tag" id="Bkick" style="position:absolute;left:0;right:0;top:200px;text-align:center;font-size:26px;letter-spacing:.5em;color:#E2E8F0">Introducing</div>
     <div id="Bmark" style="position:absolute;left:820px;top:300px;width:280px;height:280px"></div>
     <div class="display" id="Bword" style="position:absolute;left:0;right:0;top:620px;text-align:center;font-size:132px"><span>Lead</span><span class="grad">Pure</span></div>
-    <div id="Bsub" style="position:absolute;left:0;right:0;top:800px;text-align:center;font-size:40px;color:#CBD5E1">Checks every address before you send.</div>
+    <div id="Bsub" style="position:absolute;left:0;right:0;top:800px;text-align:center;font-size:44px;color:#CBD5E1">The free email checker that tells you which inboxes are real.</div>
   </div></div>
 
   <!-- C/D: handshake, control probe -->
@@ -151,43 +157,54 @@ svg.wire { position:absolute; inset:0; width:1920px; height:1080px; overflow:vis
   <!-- G: bulk -->
   <div class="layer" id="G"><div class="cam" id="Gcam">
     <div class="glass" id="Gpanel" style="left:150px;top:130px;width:1160px;height:820px">
-      <div class="tag" style="position:absolute;left:52px;top:46px">Your list</div>
+      <div class="tag" style="position:absolute;left:52px;top:46px">Your sheet</div>
+      <div id="Glive" style="position:absolute;left:250px;top:38px;height:36px;padding:0 16px;border-radius:18px;display:flex;align-items:center;gap:10px;font-size:17px;font-weight:800;letter-spacing:.16em;color:#FB7185;border:1.5px solid rgba(251,113,133,.6);background:rgba(251,113,133,.1)"><span id="Gdot" style="width:10px;height:10px;border-radius:50%;background:#FB7185"></span>LIVE</div>
+      <div style="position:absolute;left:470px;top:52px;width:636px;height:10px;border-radius:5px;background:rgba(255,255,255,.08)"><div id="Gbar" style="height:10px;border-radius:5px;width:0;background:linear-gradient(90deg,#02FEDC,#5A5CFF,#F502FD)"></div></div>
       <div id="Grows" style="position:absolute;left:52px;top:100px;width:1056px"></div>
     </div>
     <div class="glass" id="Gstats" style="left:1370px;top:130px;width:400px;height:520px"><div class="tag" style="position:absolute;left:44px;top:46px">Verdicts</div><div id="Gcounts" style="position:absolute;left:44px;top:110px;width:312px"></div></div>
     <div id="Gexport" style="position:absolute;left:1370px;top:690px;width:400px;height:90px;border-radius:24px;display:flex;align-items:center;justify-content:center;gap:14px;font-size:30px;font-weight:800;color:#fff;
-      background:linear-gradient(180deg,rgba(10,12,24,.2),rgba(10,12,24,.32)),linear-gradient(90deg,#02FEDC,#5A5CFF 50%,#F502FD);box-shadow:0 18px 40px -12px rgba(90,92,255,.6),inset 0 1px 0 rgba(255,255,255,.4)">Export clean list</div>
+      background:linear-gradient(180deg,rgba(10,12,24,.2),rgba(10,12,24,.32)),linear-gradient(90deg,#02FEDC,#5A5CFF 50%,#F502FD);box-shadow:0 18px 40px -12px rgba(90,92,255,.6),inset 0 1px 0 rgba(255,255,255,.4)">Download clean list</div>
     <div class="glass" id="Gfile" style="left:1370px;top:820px;width:400px;height:120px"><div style="position:absolute;left:36px;top:30px;width:44px;height:58px;border-radius:8px;background:rgba(52,211,153,.18);border:2px solid var(--safe)"></div><div style="position:absolute;left:104px;top:28px;font-weight:800;font-size:28px">Clean leads</div><div class="mono" id="Gfilen" style="position:absolute;left:104px;top:68px;font-size:22px;color:var(--safe)"></div></div>
   </div></div>
 
+  <div id="Gpriv" style="position:absolute;left:150px;top:968px;display:flex;gap:22px;z-index:5">
+    <div class="gp" style="height:72px;padding:0 30px;border-radius:36px;display:flex;align-items:center;gap:16px;font-size:28px;font-weight:700;background:rgba(17,20,34,.94);border:1px solid rgba(255,255,255,.16)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#02FEDC" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Your list stays private</div>
+    <div class="gp" style="height:72px;padding:0 30px;border-radius:36px;display:flex;align-items:center;gap:16px;font-size:28px;font-weight:700;background:rgba(17,20,34,.94);border:1px solid rgba(255,255,255,.16)"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#F8FAFC" stroke-width="1.9" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/><path d="M2 2l20 20" stroke="#FB7185" stroke-width="2.2"/></svg>Nothing sent to your contacts</div>
+  </div>
   <!-- H: end card -->
   <div class="layer" id="H"><div class="cam" id="Hcam">
     <div id="Hmark" style="position:absolute;left:870px;top:230px;width:180px;height:180px"></div>
     <div class="display" id="Hword" style="position:absolute;left:0;right:0;top:450px;text-align:center;font-size:120px"><span>Lead</span><span class="grad">Pure</span></div>
     <div class="display" id="Hline" style="position:absolute;left:0;right:0;top:610px;text-align:center;font-size:72px"></div>
-    <div id="Htag" style="position:absolute;left:0;right:0;top:740px;text-align:center;font-size:34px;color:#94A3B8">Verify every inbox before you hit send.</div>
+    <div id="Hfree" style="position:absolute;left:0;right:0;top:770px;display:flex;justify-content:center;gap:20px">
+      <div class="hc" style="height:68px;padding:0 34px;border-radius:34px;display:flex;align-items:center;font-size:26px;font-weight:800;letter-spacing:.2em;border:2px solid rgba(2,254,220,.6);color:#02FEDC;background:rgba(2,254,220,.08)">FREE</div>
+      <div class="hc" style="height:68px;padding:0 34px;border-radius:34px;display:flex;align-items:center;font-size:26px;font-weight:800;letter-spacing:.2em;border:2px solid rgba(245,2,253,.6);color:#F98BFC;background:rgba(245,2,253,.08)">NO SIGNUP</div>
+    </div>
+    <div id="Htag" style="position:absolute;left:0;right:0;top:880px;text-align:center;font-size:34px;color:#94A3B8">Verify every inbox before you hit send.</div>
   </div></div>
 
   <svg id="cursor" viewBox="0 0 34 44"><path d="M3 2 L3 34 L11 27 L17 41 L23 38 L17 25 L28 25 Z" fill="#fff" stroke="#0B0C10" stroke-width="2.4" stroke-linejoin="round"/></svg>
   <div id="ripple"></div>
 </div>
-<div id="ui"><button id="pp">Play</button><input id="scrub" type="range" min="0" max="47" step="0.01" value="0" /><span id="tl">0.00</span></div>
+<div id="ui"><button id="pp">Play</button><input id="scrub" type="range" min="0" max="54" step="0.01" value="0" /><span id="tl">0.00</span></div>
 
 <script>
-/* LeadPure film. Every frame is a pure function of t (seek), rendered by render.mjs.
-   Timeless by design: no version numbers, links, dates or prices. All addresses are examples.
-   Beat sheet (VO line start in brackets):
-   0.0  A1 envelope flies, hits, bounces back with a 550          [0.8 "Every email that bounces costs you something."]
-   3.4  A2 reputation needle drops into the red, spam folder      [3.6 "Send to dead inboxes, and your domain slides toward spam."]
-   7.8  B  mark springs in, wordmark, "Checks every address..."   [8.0 brand line]
-  11.1  C  address types in, wire to mail server, 250 OK, 0 sent   [11.3]
-  17.2  D  made-up address gets 550 -> SAFE; accept-all -> RISKY  [17.4, "So a server..." 20.8]
-  24.1  E  two senders, two 550s -> INVALID                       [24.3, "a second sender" 26.2]
-  29.1  F  four evidence cards land on the spoken words           [29.3; Safe 32.1, Risky 32.9, Invalid 33.6, Unknown 34.3]
-  36.8  G  list fills, verdicts land, export clean list           [37.0; land 38.2; export 39.8]
-  41.8  H  end card                                               [42.0 "LeadPure. Send with confidence." 42.9]
+/* LeadPure launch film. Every frame is a pure function of t (seek), rendered by render.mjs.
+   Evergreen by design: no version numbers, links, dates or prices. All addresses are examples.
+   Voiceover: Kokoro af_heart, one clip per line so visuals land on the spoken words (lines.json).
+   Beat sheet (VO start in brackets):
+   0.0  A1 Send is clicked, envelope flies, hits, bounces back, red flash  [0.35 "You hit send." 1.95 "It bounced."]
+   3.4  A2 reputation needle drops into the red, spam folder              [3.6]
+   8.8  B  INTRODUCING, light burst, mark, wordmark, tagline              [9.1 "Introducing Lead Pure." 10.75]
+  14.6  C  address types in, wire to mail server, 250 OK, nothing sent    [14.8]
+  20.9  D  made-up address 550 -> SAFE; accept-all panel -> RISKY         [20.9]
+  27.6  E  two checks, two 550s -> INVALID                                [27.8]
+  32.3  F  "Every answer comes with proof", cards on each spoken verdict  [32.55; 35.3 36.08 36.8 37.35; 38.5]
+  40.0  G  sheet fills in live, privacy pills, download clean list        [40.3, 43.4]
+  47.2  H  end card: LeadPure, FREE / NO SIGNUP, Send with confidence.     [47.6, 48.8, 50.3]
 */
-window.VIDEO = { w: 1920, h: 1080, duration: 47 };
+window.VIDEO = { w: 1920, h: 1080, duration: 54 };
 const $ = id => document.getElementById(id);
 
 function spring(t, w = 14, z = 0.82) { if (t <= 0) return 0; if (z >= 1) return 1 - Math.exp(-w * t) * (1 + w * t); const wd = w * Math.sqrt(1 - z * z); return 1 - Math.exp(-z * w * t) * (Math.cos(wd * t) + (z * w / wd) * Math.sin(wd * t)); }
@@ -227,7 +244,7 @@ function buildTitle(el, text, gradFrom = -1) {
   el.innerHTML = text.split(' ').map((w, i) => `<span class="w"><span class="wi${i >= gradFrom && gradFrom >= 0 ? ' grad' : ''}">${w}</span></span>`).join(' ');
   return [...el.querySelectorAll('.wi')];
 }
-function titleAt(words, t, t0) { words.forEach((w, i) => { const p = out(seg(t, t0 + i * 0.07, t0 + i * 0.07 + 0.8)); w.style.transform = `translateY(${((1 - p) * 108).toFixed(2)}%)`; }); }
+function titleAt(words, t, t0) { words.forEach((w, i) => { const p = out(seg(t, t0 + i * 0.07, t0 + i * 0.07 + 0.8)); w.style.transform = `translateY(${((1 - p) * 108).toFixed(2)}%)`; w.style.opacity = p > 0 ? 1 : 0; }); }
 const C = $('cursor'), R = $('ripple');
 function cursorAt(x, y, visible, pressT = -9, t = 0) {
   C.style.display = visible ? 'block' : 'none';
@@ -260,26 +277,37 @@ $('A1env').innerHTML = ENV;
   g.putImageData(img, 0, 0);
 })();
 
-// ---------- A1 ----------
-const tA1 = buildTitle($('A1title'), 'Every email that bounces costs you something.', 4);
-const A1cam = kf([[0, 1.0], [3.4, 1.06, x => x]]);
+// ---------- A1: the hook ----------
+const tA1 = buildTitle($('A1title'), 'You hit send.');
+const tA1b = buildTitle($('A1title2'), 'It bounced.', 0);
+const A1cam = kf([[0, 1.0], [1.9, 1.03, x => x], [3.6, 1.07, out]]);
 function seekA1(t) {
-  if (!vis($('A1'), t, 0, 3.6, 0.25, 0.45)) return;
-  cam($('A1cam'), A1cam(t));
-  titleAt(tA1, t, 0.55);
-  // envelope: arc in 0.5->1.9, hit at 1.9, bounce back to 2.9
+  if (!vis($('A1'), t, 0, 3.6, 0.2, 0.45)) return;
+  const punch = t > 1.9 ? 0.05 * Math.exp(-(t - 1.9) * 6) * Math.cos((t - 1.9) * 20) : 0;
+  cam($('A1cam'), A1cam(t) + punch);
+  titleAt(tA1, t, 0.3);
+  titleAt(tA1b, t, 1.92);
+  tA1b.forEach(w => { w.classList.remove('grad'); w.style.color = '#FB7185'; });
+  // Send button: clicked at 0.42, then shrinks away as the envelope leaves it
+  const sb = $('A1send'), gone = out(seg(t, 0.5, 0.8));
+  sb.style.opacity = (seg(t, 0, 0.15) * (1 - gone)).toFixed(3);
+  sb.style.transform = `scale(${((1 - 0.05 * Math.sin(Math.PI * seg(t, 0.42, 0.6))) * (1 - 0.3 * gone)).toFixed(4)})`;
+  cursorAt(lerp(520, 300, ease(seg(t, 0, 0.4))), lerp(980, 830, ease(seg(t, 0, 0.4))), t < 0.95, 0.42, t);
+  // envelope: launches from the button 0.5, hits the inbox at 1.9, bounces back
   const fly = ease(seg(t, 0.5, 1.9)), back = out(seg(t, 1.9, 2.9));
-  let x = lerp(-180, 1300, fly), y = lerp(860, 680, fly) - Math.sin(fly * Math.PI) * 160;
+  let x = lerp(260, 1300, fly), y = lerp(760, 680, fly) - Math.sin(fly * Math.PI) * 200;
   if (t > 1.9) { x = lerp(1300, 980, back); y = lerp(680, 760, back) - Math.sin(back * Math.PI) * 70; }
-  const env = $('A1env'); env.style.transform = `translate(${x}px,${y}px) rotate(${(t > 1.9 ? -14 * back : 8 * (1 - fly)).toFixed(2)}deg)`;
+  const env = $('A1env'); env.style.opacity = t < 0.5 ? 0 : 1;
+  env.style.transform = `translate(${x}px,${y}px) rotate(${(t > 1.9 ? -14 * back : 8 * (1 - fly)).toFixed(2)}deg)`;
   env.querySelector('rect').setAttribute('stroke', t > 1.9 ? '#FB7185' : 'rgba(255,255,255,.5)');
-  const shake = t > 1.9 && t < 2.2 ? Math.sin((t - 1.9) * 90) * 10 * (1 - seg(t, 1.9, 2.2)) : 0;
+  const shake = t > 1.9 && t < 2.3 ? Math.sin((t - 1.9) * 90) * 16 * (1 - seg(t, 1.9, 2.3)) : 0;
   $('A1inbox').style.transform = `translateX(${shake.toFixed(2)}px)`;
   $('A1err').style.display = t > 1.95 ? 'flex' : 'none'; pop($('A1err'), t, 1.95);
 }
+function seekFlash(t) { $('flash').style.opacity = (t > 1.9 ? 0.9 * Math.exp(-(t - 1.9) * 4.5) : 0).toFixed(3); }
 
 // ---------- A2 ----------
-const tA2 = buildTitle($('A2title'), 'Bounces pull your domain toward spam.', 5);
+const tA2 = buildTitle($('A2title'), 'Every bounce pushes you toward spam.', 5);
 const needle = kf([[3.9, 60], [4.6, 34], [5.3, 6], [6.0, -28], [6.8, -58, out]]);
 function seekA2(t) {
   if (!vis($('A2'), t, 3.4, 7.9, 0.4, 0.45)) return;
@@ -292,15 +320,21 @@ function seekA2(t) {
   const sp = $('A2spam'); sp.style.display = t > 6.6 ? 'flex' : 'none'; pop(sp, t, 6.6, 12);
 }
 
-// ---------- B ----------
+// ---------- B: launch reveal ----------
 function seekB(t) {
-  if (!vis($('B'), t, 7.8, 11.2, 0.3, 0.4)) return;
-  cam($('Bcam'), lerp(0.96, 1.02, ease(seg(t, 7.8, 11.2))));
-  const p = spring(t - 8.0, 11, 0.62);
-  $('Bmark').style.transform = `scale(${(0.4 + 0.6 * p).toFixed(4)}) rotate(${((1 - p) * -18).toFixed(2)}deg)`; $('Bmark').style.opacity = seg(t, 8.0, 8.2);
-  const bolt = $('Bmark').querySelector('#bolt'); bolt.style.opacity = seg(t, 8.35, 8.6);
-  const w = $('Bword'); w.style.opacity = seg(t, 8.45, 8.8); w.style.transform = `translateY(${((1 - out(seg(t, 8.45, 9.3))) * 40).toFixed(2)}px)`;
-  const s = $('Bsub'); s.style.opacity = seg(t, 9.0, 9.5); s.style.transform = `translateY(${((1 - out(seg(t, 9.0, 9.8))) * 24).toFixed(2)}px)`;
+  if (!vis($('B'), t, 8.8, 14.7, 0.3, 0.45)) return;
+  cam($('Bcam'), lerp(0.97, 1.03, ease(seg(t, 8.8, 14.7))));
+  const k = $('Bkick'); k.style.opacity = (seg(t, 8.95, 9.3) * (1 - 0.0 * seg(t, 14, 14.5))).toFixed(3); k.style.letterSpacing = `${lerp(0.9, 0.5, out(seg(t, 8.95, 10)))}em`;
+  const bu = $('Bburst'), bp = seg(t, 9.95, 11.2);
+  bu.style.opacity = (bp > 0 ? Math.sin(Math.PI * Math.min(1, bp * 1.6)) * (1 - bp) * 1.4 : 0).toFixed(3);
+  bu.style.transform = `scale(${(0.2 + 0.9 * out(bp)).toFixed(4)})`;
+  const rg = $('Bring'), rp = seg(t, 9.95, 11.0), rr = lerp(60, 900, out(rp));
+  Object.assign(rg.style, { width: 2 * rr + 'px', height: 2 * rr + 'px', marginLeft: -rr + 'px', marginTop: -rr + 'px', opacity: (rp > 0 && rp < 1 ? 0.7 * (1 - rp) : 0).toFixed(3) });
+  const p = spring(t - 9.95, 11, 0.6);
+  $('Bmark').style.transform = `scale(${(0.3 + 0.7 * p).toFixed(4)}) rotate(${((1 - p) * -24).toFixed(2)}deg)`; $('Bmark').style.opacity = seg(t, 9.95, 10.1);
+  const bolt = $('Bmark').querySelector('#bolt'); bolt.style.opacity = seg(t, 10.2, 10.45);
+  const w = $('Bword'); w.style.opacity = seg(t, 10.25, 10.55); w.style.transform = `translateY(${((1 - out(seg(t, 10.25, 11.1))) * 40).toFixed(2)}px)`;
+  const sub = $('Bsub'); sub.style.opacity = seg(t, 10.8, 11.3); sub.style.transform = `translateY(${((1 - out(seg(t, 10.8, 11.6))) * 24).toFixed(2)}px)`;
 }
 
 // ---------- C/D ----------
@@ -346,7 +380,7 @@ function seekE(t) {
 }
 
 // ---------- F ----------
-const tF = buildTitle($('Ftitle'), "Every verdict shows the server's own words.", 4);
+const tF = buildTitle($('Ftitle'), "Every answer comes with proof.", 4);
 const CARDS = [
   ['SAFE', 'safe', 'maria@clinic.example', [['Inbox', '250 2.1.5 OK'], ['Made-up address', '550 5.1.1 NoSuchUser']], 32.1],
   ['RISKY', 'risky', 'katie@studio.example', [['Inbox', '250 OK'], ['Made-up address', '250 OK']], 32.88],
@@ -376,51 +410,63 @@ $('Grows').innerHTML = ROWS.map(([a, v], i) => `<div class="grow" style="positio
   <span class="mono" style="font-size:26px">${a}</span><span class="chip ${v}" style="position:static;height:42px;font-size:16px;padding:0 18px">${v.toUpperCase()}</span></div>`).join('');
 $('Gcounts').innerHTML = ['safe', 'risky', 'invalid', 'unknown'].map(v => `<div style="display:flex;justify-content:space-between;align-items:center;height:88px;border-bottom:1px solid rgba(255,255,255,.08)"><span class="chip ${v}" style="position:static;height:44px;font-size:17px;padding:0 18px">${v.toUpperCase()}</span><span class="display gc-${v}" style="font-size:52px">0</span></div>`).join('');
 const GR = [...document.querySelectorAll('.grow')];
-const GLAND = i => 38.25 + i * 0.16;
+// v-launch timing: rows land one by one while "watch it clean itself, live" is spoken
+const GLAND = i => 41.5 + i * 0.3;
+const GP = [...document.querySelectorAll('#Gpriv .gp')];
 function seekG(t) {
-  if (!vis($('G'), t, 36.8, 42.0, 0.35, 0.45)) return;
-  cam($('Gcam'), lerp(1.03, 1.0, out(seg(t, 36.8, 38))));
+  const on = vis($('G'), t, 40.0, 47.4, 0.35, 0.45);
+  const pv = $('Gpriv'); pv.style.display = on ? 'flex' : 'none';
+  if (!on) return;
+  pv.style.opacity = (1 - seg(t, 46.95, 47.4)).toFixed(3);
+  cam($('Gcam'), lerp(1.03, 1.0, out(seg(t, 40.0, 41.2))));
   const counts = { safe: 0, risky: 0, invalid: 0, unknown: 0 };
   GR.forEach((r, i) => {
-    const a = 37.05 + i * 0.07; r.style.opacity = seg(t, a, a + 0.25).toFixed(3); r.style.transform = `translateY(${((1 - out(seg(t, a, a + 0.5))) * 20).toFixed(2)}px)`;
+    const a = 40.25 + i * 0.07; r.style.opacity = seg(t, a, a + 0.25).toFixed(3); r.style.transform = `translateY(${((1 - out(seg(t, a, a + 0.5))) * 20).toFixed(2)}px)`;
     const chip = r.querySelector('.chip'), la = GLAND(i); chip.style.opacity = seg(t, la, la + 0.12).toFixed(3); chip.style.transform = `scale(${(0.7 + 0.3 * spring(t - la, 16, 0.6)).toFixed(4)})`;
     if (t > la) counts[ROWS[i][1]]++;
-    const exporting = seg(t, 40.1, 40.6), keep = ROWS[i][1] === 'safe';
-    r.style.borderColor = keep && exporting > 0 ? `rgba(52,211,153,${(0.6 * exporting).toFixed(2)})` : 'rgba(255,255,255,.08)';
+    const exporting = seg(t, 45.4, 45.9), keep = ROWS[i][1] === 'safe';
+    r.style.borderColor = keep && exporting > 0 ? `rgba(52,211,153,${(0.6 * exporting).toFixed(2)})` : (t > la && t < la + 0.4 ? 'rgba(90,92,255,.7)' : 'rgba(255,255,255,.08)');
     if (!keep && exporting > 0) r.style.opacity = (1 - 0.6 * exporting).toFixed(3);
   });
   for (const k in counts) document.querySelector('.gc-' + k).textContent = counts[k];
-  pop($('Gstats'), t, 37.2, 30);
-  pop($('Gexport'), t, 37.4, 30);
-  const press = 39.85, cx = lerp(1640, 1570, ease(seg(t, 39.2, 39.8))), cy = lerp(900, 738, ease(seg(t, 39.2, 39.8)));
-  cursorAt(cx, cy, t > 39.15 && t < 41.6, press, t);
+  $('Gbar').style.width = `${(clamp((t - 41.3) / (GLAND(8) + 0.2 - 41.3)) * 636).toFixed(1)}px`;
+  $('Gdot').style.opacity = (0.35 + 0.65 * Math.abs(Math.cos(t * 4))).toFixed(3);
+  pop($('Gstats'), t, 40.4, 30);
+  pop($('Gexport'), t, 40.6, 30);
+  GP.forEach((g, i) => { g.style.display = t > 43.4 + i * 0.9 ? 'flex' : 'none'; pop(g, t, 43.4 + i * 0.9, 24); });
+  const press = 45.25, cx = lerp(1640, 1570, ease(seg(t, 44.6, 45.2))), cy = lerp(900, 738, ease(seg(t, 44.6, 45.2)));
+  cursorAt(cx, cy, t > 44.55 && t < 46.9, press, t);
   $('Gexport').style.transform = `scale(${(1 - 0.04 * Math.sin(Math.PI * seg(t, press, press + 0.2))).toFixed(4)})`;
-  const gf = $('Gfile'); gf.style.display = t > 40.35 ? 'block' : 'none'; pop(gf, t, 40.35, 30);
+  const gf = $('Gfile'); gf.style.display = t > 45.7 ? 'block' : 'none'; pop(gf, t, 45.7, 30);
   $('Gfilen').textContent = `${ROWS.filter(r => r[1] === 'safe').length} ready to send`;
 }
 
-// ---------- H ----------
+// ---------- H: launch close ----------
 const tH = buildTitle($('Hline'), 'Send with confidence.', 2);
+const HC = [...document.querySelectorAll('#Hfree .hc')];
 function seekH(t) {
-  if (!vis($('H'), t, 41.8, 47.2, 0.35, 0.01)) return;
-  cam($('Hcam'), lerp(0.98, 1.0, out(seg(t, 41.8, 44))));
-  const p = spring(t - 41.95, 11, 0.62);
-  $('Hmark').style.transform = `scale(${(0.5 + 0.5 * p).toFixed(4)})`; $('Hmark').style.opacity = seg(t, 41.95, 42.15);
-  const w = $('Hword'); w.style.opacity = seg(t, 42.05, 42.4); w.style.transform = `translateY(${((1 - out(seg(t, 42.05, 42.9))) * 30).toFixed(2)}px)`;
-  titleAt(tH, t, 42.85);
-  fade($('Htag'), t, 43.8, 0.6);
-  // final fade to black
-  $('stage').style.filter = t > 46.2 ? `brightness(${(1 - seg(t, 46.2, 47)).toFixed(3)})` : 'none';
+  if (!vis($('H'), t, 47.2, 54.2, 0.35, 0.01)) return;
+  cam($('Hcam'), lerp(0.98, 1.0, out(seg(t, 47.2, 50))));
+  const p = spring(t - 47.45, 11, 0.62);
+  $('Hmark').style.transform = `scale(${(0.5 + 0.5 * p).toFixed(4)})`; $('Hmark').style.opacity = seg(t, 47.45, 47.65);
+  const w = $('Hword'); w.style.opacity = seg(t, 47.55, 47.9); w.style.transform = `translateY(${((1 - out(seg(t, 47.55, 48.4))) * 30).toFixed(2)}px)`;
+  HC.forEach((c, i) => pop(c, t, 48.8 + i * 0.42, 20));
+  titleAt(tH, t, 50.25);
+  fade($('Htag'), t, 51.5, 0.6);
+  $('stage').style.filter = t > 53.1 ? `brightness(${(1 - seg(t, 53.1, 54)).toFixed(3)})` : 'none';
 }
 
 window.seek = function (t) {
   t = clamp(t, 0, VIDEO.duration - 1e-4);
   C.style.display = 'none'; R.style.display = 'none';
-  seekA1(t); seekA2(t); seekB(t); seekC(t); seekE(t); seekF(t); seekG(t); seekH(t);
+  // Scenes C-F keep the choreography of the walkthrough film, moved to the new voice lines.
+  // A2 is stretched to fit its longer line (3.4-8.9 here = 3.4-7.9 in the scene's own time).
+  const a2 = t < 3.4 ? t : 3.4 + (t - 3.4) * (4.5 / 5.5);
+  seekA1(t); seekFlash(t); seekA2(a2); seekB(t); seekC(t - 3.5); seekE(t - 3.5); seekF(t - 3.2); seekG(t); seekH(t);
 };
 
 // ---------- sound ----------
-const VO_TIMES = [0.8, 3.6, 8.0, 11.3, 17.4, 24.3, 29.3, 37.0, 42.0];
+const VO_TIMES = [0.35, 1.95, 3.6, 9.1, 10.75, 14.8, 20.9, 27.8, 32.55, 35.3, 36.08, 36.8, 37.35, 38.5, 40.3, 43.4, 47.6, 48.8, 50.3];
 const VO_DUR = /*__VODUR__*/[];
 const VO_B64 = /*__VOB64__*/[];
 const b64ToBuf = b => { const s = atob(b), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
@@ -451,7 +497,7 @@ window.buildAudio = async function (ctx) {
   const to = (t, v) => { if (t <= tCur) return; music.gain.linearRampToValueAtTime(v, t); tCur = t; vCur = v; };
   to(Math.min(0.7, merged[0][0] - 0.05), HI * 0.7);
   for (const [a0, b0] of merged) { to(a0 - 0.25, vCur); to(a0, LO); to(b0, LO); to(b0 + 0.5, HI); }
-  to(44.6, 0.85); to(45.6, 0.85); to(47, 0);
+  to(51.8, 0.85); to(52.8, 0.85); to(54, 0);
 
   function pad(t0, dur, notes, vol) {
     for (const m of notes) for (const det of [-7, 0, 6]) {
@@ -483,20 +529,20 @@ window.buildAudio = async function (ctx) {
   }
   const ARP = [0, 2, 3, 1, 2, 3, 1, 2];
   for (let b = 0; b * bar < D; b++) {
-    const t0 = b * bar; if (t0 > 45.5) break;
-    const bright = t0 >= 7.6, [root, notes] = (bright ? BRIGHT : DARK)[b % 4];
-    const closer = t0 >= 41.5, sparse = t0 < 7.6;
+    const t0 = b * bar; if (t0 > 52.5) break;
+    const bright = t0 >= 9.9, [root, notes] = (bright ? BRIGHT : DARK)[b % 4];
+    const closer = t0 >= 47.2, sparse = t0 < 9.9;
     pad(t0, bar, notes.slice(0, closer ? 5 : 4), closer ? 0.013 : 0.010);
     if (t0 >= 3.4) bass(t0, root, bar - 0.05, closer ? 0.16 : 0.12);
     for (let s = 0; s < 8; s++) {
       const ts = t0 + s * beat / 2;
-      if (ts < 1.2 || (sparse && s % 2) || ts > 45.2) continue;
+      if (ts < 0.3 || (sparse && s % 2) || ts > 52.2) continue;
       pluck(ts, notes[ARP[s] % notes.length] + (bright && s % 4 === 3 ? 12 : 0), (bright ? 0.045 : 0.03) * (s % 2 ? 0.7 : 1), 0.7);
     }
-    if (t0 >= 11.0 && t0 < 41.5) for (let k = 0; k < 4; k++) {
+    if (t0 >= 9.9 && t0 < 47.2) for (let k = 0; k < 4; k++) {
       const tb = t0 + k * beat;
       if (k % 2 === 0) kick(tb, 0.3);
-      if (t0 >= 17.0) { hat(tb + beat / 2, 0.035); if (k % 2) hat(tb, 0.05, 0.12, 5000); }
+      if (t0 >= 14.6) { hat(tb + beat / 2, 0.035); if (k % 2) hat(tb, 0.05, 0.12, 5000); }
     }
   }
   function riser(a, b, vol) {
@@ -505,14 +551,14 @@ window.buildAudio = async function (ctx) {
     const g = ctx.createGain(); g.gain.setValueAtTime(0, a); g.gain.linearRampToValueAtTime(vol, b - 0.05); g.gain.linearRampToValueAtTime(0, b + 0.05);
     s.connect(bp); bp.connect(g); g.connect(sfx); s.start(a); s.stop(b + 0.1);
   }
-  riser(6.4, 7.98, 0.5); riser(40.5, 41.95, 0.4);
+  riser(8.4, 9.95, 0.55); riser(45.9, 47.45, 0.4);
   function whoosh(t0, vol = 0.2, len = 0.7) {
     const s = ctx.createBufferSource(); s.buffer = noiseBuf; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
     bp.frequency.setValueAtTime(300, t0); bp.frequency.exponentialRampToValueAtTime(2400, t0 + len * 0.5); bp.frequency.exponentialRampToValueAtTime(500, t0 + len);
     const g = ctx.createGain(); g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + len * 0.45); g.gain.linearRampToValueAtTime(0, t0 + len);
     s.connect(bp); bp.connect(g); g.connect(sfx); s.start(t0, (t0 * 3.1) % 1); s.stop(t0 + len + 0.05);
   }
-  [0.45, 3.2, 10.9, 12.5, 17.3, 20.6, 23.9, 28.9, 36.6].forEach(t => whoosh(t));
+  [0.45, 3.2, 14.4, 16.0, 20.8, 24.1, 27.4, 32.1, 39.8, 46.8].forEach(t => whoosh(t));
   function tick(t0, vol = 0.25, freq = 3200) {
     const o = ctx.createOscillator(); o.type = 'square'; o.frequency.value = freq; const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
     const g = ctx.createGain(); g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.03); o.connect(hp); hp.connect(g); g.connect(sfx); o.start(t0); o.stop(t0 + 0.04);
@@ -525,18 +571,21 @@ window.buildAudio = async function (ctx) {
   function low(t0, vol = 0.09) { [57, 60].forEach(m => pluck(t0, m - 12, vol, 0.9)); }   // soft "no"
   function chime(t0, notes, vol = 0.09) { notes.forEach((m, i) => pluck(t0 + i * 0.06, m, vol, 1.8)); }
   function click(t0, vol = 0.5) { tick(t0, vol, 1400); hat(t0 + 0.004, 0.12, 0.03, 3000, sfx); }
-  thud(1.9); low(1.98, 0.08); low(6.62, 0.07);
-  chime(8.05, [84, 88, 91]);                                  // brand
-  for (let i = 0; i < ADDR.length; i++) tick(11.55 + i * (0.9 / ADDR.length) + (i % 3) * 0.004, 0.14, 2600 + (i % 4) * 300);
-  chime(14.18, [79, 83], 0.07);                               // 250 OK
-  low(19.03, 0.07);                                           // 550 on the made-up address
-  chime(19.78, [76, 79, 83], 0.09);                           // SAFE
-  chime(21.52, [79, 83], 0.05); chime(22.07, [79, 83], 0.05); low(22.78, 0.06);
-  low(25.43, 0.07); low(27.03, 0.07); low(27.63, 0.09);
-  [32.1, 32.88, 33.6, 34.3].forEach((t, i) => chime(t, [[76, 79], [72, 76], [69, 72], [74, 77]][i], 0.06));
-  for (let i = 0; i < 9; i++) tick(38.25 + i * 0.16, 0.12, 2200 + i * 110);
-  click(39.85); chime(40.38, [79, 83, 86], 0.08);
-  chime(42.0, [72, 76, 79, 84], 0.1);                          // closer
+  click(0.42); thud(1.9, 0.9); hat(1.9, 0.3, 0.25, 1200, sfx); low(1.98, 0.1); low(7.75, 0.07);
+  // launch reveal: impact + bright chord on the mark
+  thud(9.95, 0.5); chime(9.97, [84, 88, 91, 96], 0.11);
+  for (let i = 0; i < ADDR.length; i++) tick(15.05 + i * (0.9 / ADDR.length) + (i % 3) * 0.004, 0.14, 2600 + (i % 4) * 300);
+  chime(17.68, [79, 83], 0.07);                               // 250 OK
+  low(22.53, 0.07);                                           // 550 on the made-up address
+  chime(23.28, [76, 79, 83], 0.09);                           // SAFE
+  chime(25.02, [79, 83], 0.05); chime(25.57, [79, 83], 0.05); low(26.28, 0.06);
+  low(28.93, 0.07); low(30.53, 0.07); low(31.13, 0.09);
+  [35.3, 36.08, 36.8, 37.5].forEach((t, i) => chime(t, [[76, 79], [72, 76], [69, 72], [74, 77]][i], 0.06));
+  for (let i = 0; i < 9; i++) tick(41.5 + i * 0.3, 0.12, 2200 + i * 110);
+  chime(43.45, [76, 79], 0.05); chime(44.35, [79, 83], 0.05);
+  click(45.25); chime(45.73, [79, 83, 86], 0.08);
+  chime(47.5, [72, 76, 79, 84], 0.11);                         // closer
+  chime(48.82, [79, 83], 0.06); chime(49.24, [83, 86], 0.06);
   for (let i = 0; i < VO_TIMES.length; i++) {
     if (!VO_B64[i]) continue;
     const buf = await ctx.decodeAudioData(b64ToBuf(VO_B64[i]));
