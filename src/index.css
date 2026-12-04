@@ -218,7 +218,8 @@ body {
 
 /* WCAG 2.5.8: every text link in navigation and footers gets at least a 24px target. */
 nav a,
-footer a {
+footer a,
+th a {
   display: inline-block;
   padding-block: 4px;
 }
