@@ -17,7 +17,7 @@ const SAMPLE_LIST: SampleRow[] = [
   { email: 'hello@company.example', note: 'Active business inbox', bucket: 'safe', tag: 'Safe to Send' },
   { email: 'sales@company.exmaple', note: 'Typo domain flagged', bucket: 'remove', tag: 'Bad Address' },
   { email: 'signup@disposable.example', note: 'Temporary burner inbox', bucket: 'remove', tag: 'Burner Email' },
-  { email: 'team@agency.example', note: 'Accepts all usernames', bucket: 'risky', tag: 'Risky' },
+  { email: 'team@agency.example', note: 'Accepts any name', bucket: 'risky', tag: 'Risky' },
   { email: 'support@workspace.example', note: 'Confirmed active mailbox', bucket: 'safe', tag: 'Safe to Send' },
 ];
 

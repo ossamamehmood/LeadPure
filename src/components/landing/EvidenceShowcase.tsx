@@ -5,9 +5,9 @@ import { cn } from '../../lib/utils';
 import { EDITORIAL_EASE } from '../ui/MotionPrimitives';
 
 /**
- * "Evidence, not promises": one real example per verdict.
- * The server replies below are verbatim from LeadPure's own test runs (Dec 2026);
- * only the addresses are replaced with examples. Keep it that way: never invent a reply.
+ * "Evidence, not promises": one real example per verdict, told in plain words.
+ * Each line paraphrases a real reply from LeadPure's own test runs (Dec 2026); the raw
+ * reply is kept in the comment next to it. Never invent a reply.
  */
 const EXAMPLES = [
   {
@@ -16,10 +16,10 @@ const EXAMPLES = [
     Icon: ShieldCheck,
     address: 'maria@clinic.example',
     lines: [
-      ['Inbox', '250 2.1.5 OK'],
-      ['Made-up address, same domain', '550 5.1.1 NoSuchUser'],
+      ['Your contact', 'Mail service: \u201cYes, I know this inbox\u201d'], // 250 2.1.5 OK
+      ['A made-up name, same company', 'Mail service: \u201cNo such person\u201d'], // 550 5.1.1 NoSuchUser
     ],
-    meaning: 'The server knows this inbox and rejects names it does not know. That contrast is the proof.',
+    meaning: 'It knows your contact and turns away a made-up name. That difference is the proof.',
   },
   {
     verdict: 'RISKY',
@@ -27,10 +27,10 @@ const EXAMPLES = [
     Icon: AlertTriangle,
     address: 'katie@studio.example',
     lines: [
-      ['Inbox', '250 2.1.5 OK'],
-      ['Made-up address, same domain', '250 2.1.5 OK'],
+      ['Your contact', 'Mail service: \u201cYes\u201d'], // 250 2.1.5 OK
+      ['A made-up name, same company', 'Mail service: \u201cYes\u201d'], // 250 2.1.5 OK (catch-all)
     ],
-    meaning: 'The server says yes to everything, so a yes proves nothing. Kept out of SAFE.',
+    meaning: 'It says yes to every name, so a yes proves nothing. Kept out of Safe.',
   },
   {
     verdict: 'INVALID',
@@ -38,10 +38,10 @@ const EXAMPLES = [
     Icon: XCircle,
     address: 'adriane@medspa.example',
     lines: [
-      ['Sender identity 1', '550 5.1.1 NoSuchUser'],
-      ['Sender identity 2', '550 5.1.1 NoSuchUser'],
+      ['First check', 'Mail service: \u201cNo such person\u201d'], // 550 5.1.1 NoSuchUser (identity A)
+      ['Second check', 'Mail service: \u201cNo such person\u201d'], // 550 5.1.1 NoSuchUser (identity B)
     ],
-    meaning: 'Two separate senders, the same "user does not exist" answer. Only then is a lead dropped.',
+    meaning: 'Two separate checks, the same answer. Only then is a lead removed.',
   },
   {
     verdict: 'UNKNOWN',
@@ -49,10 +49,10 @@ const EXAMPLES = [
     Icon: HelpCircle,
     address: 'gloria@hotmail.example',
     lines: [
-      ['Inbox', '250 2.1.5 Recipient OK'],
-      ['What that means', 'This provider says yes to every address'],
+      ['Your contact', 'Mail service: \u201cYes\u201d'], // 250 2.1.5 Recipient OK
+      ['What that means', 'This service says yes to everyone'], // consumer Hotmail/Outlook accept-all
     ],
-    meaning: 'A yes that proves nothing is not reported as SAFE. You see UNKNOWN, with the reason.',
+    meaning: 'A yes that proves nothing is never shown as Safe. You see Unknown, and why.',
   },
 ] as const;
 
@@ -67,11 +67,11 @@ export function EvidenceShowcase() {
             Evidence, not promises
           </p>
           <h2 id="evidence-title" className="text-3xl sm:text-5xl font-display font-bold text-app-text tracking-[-0.03em] leading-[1.05] text-balance">
-            Every verdict comes with the mail server&rsquo;s own words.
+            Every answer comes with its reason.
           </h2>
         </div>
         <p className="lg:col-span-5 text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-          Most verifiers hand you a label. LeadPure shows the reply that produced it, so you can see why an address was kept or dropped. These four are real replies from our test runs.
+          Most checkers just hand you a label. LeadPure also tells you what the mail service said, so you can see why an address was kept or removed. These four come from our own test runs.
         </p>
       </div>
 
@@ -96,7 +96,7 @@ export function EvidenceShowcase() {
               {ex.lines.map(([label, reply]) => (
                 <div key={label} className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 px-4 py-3">
                   <dt className="text-[11px] font-semibold uppercase tracking-[0.1em] text-slate-600 dark:text-slate-400">{label}</dt>
-                  <dd className="font-mono text-xs text-app-text" translate="no">{reply}</dd>
+                  <dd className="text-xs sm:text-sm font-medium text-app-text">{reply}</dd>
                 </div>
               ))}
             </dl>
