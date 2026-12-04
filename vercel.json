@@ -2,8 +2,8 @@
   "version": 2,
   "git": {
     "deploymentEnabled": {
-      "results": false,
-      "staging/*": false
+      "main": true,
+      "**": false
     }
   },
   "functions": {
