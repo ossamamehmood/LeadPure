@@ -5,7 +5,7 @@ import { cn } from '../../lib/utils';
 type State = 'idle' | 'playing' | 'paused' | 'ended';
 
 /**
- * The LeadPure film (47 s, voiceover, captions). Poster first: nothing downloads
+ * The LeadPure launch film (54 s, voiceover, captions). Poster first: nothing downloads
  * until someone presses play (preload="none"), so it never slows the page.
  * One control, play / pause, which fades while playing and returns on pointer
  * movement, focus or pause. Clicking the picture also plays and pauses.
@@ -46,7 +46,7 @@ export function Film() {
   const playing = state === 'playing';
   const showControl = !playing || awake;
   const label =
-    state === 'idle' ? 'Play the LeadPure film, 47 seconds, with sound. Captions available.'
+    state === 'idle' ? 'Play the LeadPure launch film, 54 seconds, with sound. Captions available.'
       : playing ? 'Pause the film'
         : state === 'ended' ? 'Watch the film again'
           : 'Play the film';
@@ -59,18 +59,18 @@ export function Film() {
       <video
         ref={video}
         className="relative z-[2] block aspect-video w-full cursor-pointer rounded-[20px] sm:rounded-[26px] bg-[#07080F]"
-        poster="/film/leadpure-film-poster.jpg?v=60fps"
+        poster="/film/leadpure-film-poster.jpg?v=launch"
         preload="none"
         playsInline
         disablePictureInPicture
-        aria-label="LeadPure film, 47 seconds, with voiceover"
+        aria-label="LeadPure launch film, 54 seconds, with voiceover"
         onClick={toggle}
         onPlay={() => { setState('playing'); wake(); }}
         onPause={(e) => { if (!e.currentTarget.ended) setState('paused'); }}
         onEnded={() => setState('ended')}
       >
-        <source src="/film/leadpure-film.mp4?v=60fps" type="video/mp4" />
-        <track kind="captions" src="/film/leadpure-film.vtt" srcLang="en" label="English" />
+        <source src="/film/leadpure-film.mp4?v=launch" type="video/mp4" />
+        <track kind="captions" src="/film/leadpure-film.vtt?v=launch" srcLang="en" label="English" />
       </video>
 
       <button
@@ -96,7 +96,7 @@ export function Film() {
         {state === 'idle' && (
           <>
             Watch how it works
-            <span className="font-mono text-[12px] sm:text-[13px] tabular-nums text-white/60">0:47</span>
+            <span className="font-mono text-[12px] sm:text-[13px] tabular-nums text-white/60">0:54</span>
           </>
         )}
       </button>
