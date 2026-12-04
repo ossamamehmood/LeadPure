@@ -75,7 +75,7 @@ export function EvidenceShowcase() {
         </p>
       </div>
 
-      <ol className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+      <ol className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
         {EXAMPLES.map((ex, i) => (
           <motion.li
             key={ex.verdict}
