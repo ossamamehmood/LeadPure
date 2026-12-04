@@ -144,12 +144,12 @@ printf 'someone@example.com\n' > emails.txt && node engine/probe.mjs emails.txt 
 
 - Consumer Outlook/Hotmail and Yahoo mailboxes come back `UNKNOWN`: those providers answer yes to every address, so a check over SMTP cannot prove anything.
 - Some GitHub runner IPs are on spam blocklists. Servers that refuse them produce honest `UNKNOWN`s, which are re-checked later from a different runner.
-- The sender domain `leadpure.ai` has no DNS records, so strict servers reject the first sender identity. The second identity covers this.
+- Some mail services refuse GitHub runners outright (no reverse DNS on the runner's IP). Those addresses stay `UNKNOWN`; only a paid sending IP would fix that.
 - GitHub runs scheduled workflows late on quiet repositories; the API starts overdue re-checks itself when the dashboard is open.
 
 ## Security and privacy
 
-See [SECURITY.md](SECURITY.md). Names, phones and other columns stay in your browser. Only email addresses are sent to the checker, and temporary results are deleted after 7 days.
+See [SECURITY.md](SECURITY.md). Names, phones and other columns stay in your browser. Only email addresses are sent to the checker. Result files are removed from the `results` branch after 7 days, but this is a public repository: until results are encrypted, checked addresses remain visible in that branch's git history and in the Actions logs.
 
 ## License
 

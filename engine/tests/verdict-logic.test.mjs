@@ -75,6 +75,15 @@ const cases = [
  ['null MX, 2nd resolver disagrees -> unknown','a@nomail.biz','',[],'unknown',null,{confirm:{confirmed:false,error:'ETIMEOUT'}}],
  ['typo domain gmial.com -> suggestion, probed, not disposable','a@gmial.com','mx.gmial.com',[ok(250,'250 OK'),ok(250,'250 OK')],'risky',(r)=>r.misc.did_you_mean==='a@gmail.com'&&r.misc.is_disposable===false],
  ['real provider ymail.com -> no typo suggestion, free-mail label','a@ymail.com','mta5.am0.yahoodns.net',[ok(250,'250 ok')],'unknown',(r)=>r.misc.did_you_mean===null&&r.misc.is_b2c===true],
+ // v1.5.0
+ ['A refused at MAIL FROM, B asked: 250 + control 550 -> safe','a@biz.com','mx2.titan.email',[{code:null,error:'mailfrom_550',reply:'550 5.1.8 Sender address rejected: Domain not found'},ok(250,'250 OK'),ok(550,'550 5.1.1 no')],'safe',(r)=>r.debug.identity_a_refused==='mailfrom_550'],
+ ['A refused at HELO, B says user unknown, A still refused -> unknown (never one identity)','a@biz.com','mx.biz.com',[{code:null,error:'helo_550',reply:'550 HELO rejected'},ok(550,'550 5.1.1 no such user'),{code:null,error:'helo_550'}],'unknown'],
+ ['A refused at MAIL FROM, B user unknown, A then user unknown -> invalid','a@biz.com','mx.biz.com',[{code:null,error:'mailfrom_550'},ok(550,'550 5.1.1 no such user'),ok(550,'550 5.1.1 no such user')],'invalid'],
+ ['banner refusal is not retried as B (IP-level) -> unknown','a@biz.com','mx01.ionos.com',[{code:null,error:'banner_554'}],'unknown',(r)=>!r.debug.identity_a_refused],
+ ['Outlook.com S2017062302 under both identities -> invalid','zz@outlook.com','outlook-com.olc.protection.outlook.com',[ok(550,'550 5.5.0 Requested action not taken: mailbox unavailable (S2017062302). [X.prod]'),ok(550,'550 5.5.0 Requested action not taken: mailbox unavailable (S2017062302). [Y.prod]')],'invalid'],
+ ['Outlook.com S2017062302 once, B 4xx -> unknown','zz@outlook.com','outlook-com.olc.protection.outlook.com',[ok(550,'550 5.5.0 Requested action not taken: mailbox unavailable (S2017062302).'),ok(451,'451 4.7.500 busy')],'unknown'],
+ ['same S2017062302 text off Microsoft consumer hosts -> unknown','zz@biz.com','mx.biz.com',[ok(550,'550 5.5.0 Requested action not taken: mailbox unavailable (S2017062302).')],'unknown'],
+ ['Yahoo "doesn\'t have a yahoo.com account" x2 -> invalid','zz@yahoo.com','mta5.am0.yahoodns.net',[ok(554,"554 delivery error: dd This user doesn't have a yahoo.com account (zz@yahoo.com) [0] - mta1.mail.yahoo.com"),ok(554,"554 delivery error: dd This user doesn't have a yahoo.com account (zz@yahoo.com) [0]")],'invalid'],
 ];
 let fail=0;
 for (const [name,email,mx,script,exp,check,extra] of cases){ const o=typeof mx==='object'?mx:(extra||{}); MX=typeof mx==='string'?mx:'mx.biz.com'; MXERR=o.mxErr||null; AERR=o.aErr||null; setConfirm(o.confirm||{confirmed:false,error:'not_set'}); setScript(script); const r=await probeOnce(email);
