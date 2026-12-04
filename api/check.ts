@@ -176,7 +176,7 @@ export async function mapProbeResults(resultArray: any[]) {
       resolvedOnRecheck,
       recheckResolvedAt: recheckRaw?.resolvedAt || item.debug?.recheck_resolved_at || undefined,
       recheckAttempts: Number(recheckRaw?.attempts ?? item.debug?.recheck_attempts ?? 0),
-      recheckMaxAttempts: Number(recheckRaw?.maxAttempts ?? 2),
+      recheckMaxAttempts: Number(recheckRaw?.maxAttempts ?? 3), // v1.6: 3 re-checks (older entries carry 2)
       recheckNextAt: recheckRaw?.nextAttemptAt || undefined,
       initialVerdict: recheckRaw?.initialVerdict || (resolvedOnRecheck ? 'UNKNOWN' : verdict),
       greylistRetries: greylistRaw ? { count: Number(greylistRaw.count || 0), final_reply: greylistRaw.final_reply } : undefined,
@@ -256,7 +256,7 @@ async function maybeKickRecheckDrain(repoOwner: string, repoName: string, token:
   if (Number.isFinite(updatedMs) && now - updatedMs < 15 * 60 * 1000) return;
   const due = queue.items.some((e: any) => {
     if (e?.status !== 'pending') return false;
-    if (Number(e.attempts || 0) >= Number(e.maxAttempts || 2)) return false;
+    if (Number(e.attempts || 0) >= Number(e.maxAttempts || 3)) return false;
     const leased = Date.parse(e.dispatchedAt || '');
     if (Number.isFinite(leased) && now - leased < 30 * 60 * 1000) return false;
     const dueMs = Date.parse(e.nextAttemptAt || (Array.isArray(e.scheduledFor) ? e.scheduledFor[Number(e.attempts || 0)] || e.scheduledFor[0] : '') || '');
@@ -304,7 +304,7 @@ function mergeQueueStatusIntoMapped(mappedList: any[], requestId: string, queueD
       ...contact,
       recheckStatus: entry.status || contact.recheckStatus,
       recheckAttempts: Number(entry.attempts ?? contact.recheckAttempts ?? 0),
-      recheckMaxAttempts: Number(entry.maxAttempts ?? contact.recheckMaxAttempts ?? 2),
+      recheckMaxAttempts: Number(entry.maxAttempts ?? contact.recheckMaxAttempts ?? 3),
       recheckNextAt: entry.nextAttemptAt ?? contact.recheckNextAt ?? null,
       resolvedOnRecheck: Boolean(contact.resolvedOnRecheck || entry.status === 'resolved'),
       recheckResolvedAt: contact.recheckResolvedAt || entry.resolvedAt || undefined

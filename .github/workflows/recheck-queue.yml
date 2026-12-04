@@ -1,8 +1,11 @@
 name: recheck-queue
 
 # Automatic UNKNOWN re-check queue drainer: runs every 15 minutes at zero cost on GitHub Actions,
-# selects up to 25 due UNKNOWN addresses (~1h and ~24h schedule, max 2 attempts per scan),
-# and dispatches leadpure-check.yml on a fresh Port-25 runner.
+# selects up to 25 due UNKNOWN addresses and dispatches leadpure-check.yml on a fresh Port-25
+# runner. v1.6 schedule (engine/recheck-queue.mjs): up to 3 re-checks; the first after ~10 min
+# when the runner itself was refused, ~30 min for greylisting, ~1 h otherwise; then ~6 h and
+# ~24 h. A finished check starts this workflow itself with wait_minutes=11 when it has
+# runner-refused addresses, because GitHub often runs the cron late.
 
 on:
   schedule:
@@ -19,6 +22,11 @@ on:
         required: false
         default: ''
         type: string
+      wait_minutes:
+        description: 'Wait this many minutes before draining (fast re-check from a finished run)'
+        required: false
+        default: '0'
+        type: string
 
 permissions:
   contents: write
@@ -31,8 +39,17 @@ concurrency:
 jobs:
   drain:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     steps:
+      - name: Wait before draining (fast re-check)
+        if: ${{ inputs.wait_minutes != '' && inputs.wait_minutes != '0' }}
+        env:
+          WAIT_MINUTES: ${{ inputs.wait_minutes }}
+        run: |
+          if [[ "$WAIT_MINUTES" =~ ^[0-9]+$ ]] && [ "$WAIT_MINUTES" -le 20 ]; then
+            echo "Waiting ${WAIT_MINUTES} min so due re-checks run from a fresh runner"; sleep $((WAIT_MINUTES * 60))
+          fi
+
       - name: Checkout engine from main
         uses: actions/checkout@v4
         with:

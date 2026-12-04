@@ -30,6 +30,7 @@ on:
 
 permissions:
   contents: write
+  actions: write # v1.6: start the re-check drain early for runner-refused addresses
 
 jobs:
   probe_1:

@@ -1,9 +1,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-export const FIRST_RECHECK_DELAY_MS = 60 * 60 * 1000; // ~1 hour
-export const SECOND_RECHECK_DELAY_MS = 24 * 60 * 60 * 1000; // ~24 hours
-export const MAX_RECHECK_ATTEMPTS = 2;
+// v1.6: three re-checks instead of two. The first one depends on WHY the address was
+// UNKNOWN: a refusal of the GitHub runner itself (IP blocklist, no reverse DNS, banner
+// refusal) is retried after ~10 min, because the next run gets a different runner and
+// IP; greylisting after ~30 min; anything else after ~1 h. Then ~6 h and ~24 h after
+// the original check. Evidence: in the 100-address comparison (docs/COMPARISON_REPORT.md)
+// two runs differed only where one runner's IP was blocklisted.
+export const FIRST_RECHECK_DELAY_MS = 60 * 60 * 1000; // ~1 hour (default first re-check)
+export const FAST_RECHECK_DELAY_MS = 10 * 60 * 1000; // ~10 min (runner IP refused)
+export const GREYLIST_RECHECK_DELAY_MS = 30 * 60 * 1000; // ~30 min (greylisting)
+export const MIDDLE_RECHECK_DELAY_MS = 6 * 60 * 60 * 1000; // ~6 hours
+export const SECOND_RECHECK_DELAY_MS = 24 * 60 * 60 * 1000; // ~24 hours (final re-check)
+export const MAX_RECHECK_ATTEMPTS = 3;
+// Minimum gap between an attempt that ran and the next one, so a stalled queue never
+// burns several attempts back to back on the same runner conditions.
+export const MIN_GAP_AFTER_ATTEMPT_MS = [0, 4 * 60 * 60 * 1000, 12 * 60 * 60 * 1000];
+
+const RUNNER_REFUSED_PATTERN = /reverse dns|cannot find your hostname|spamhaus|cloudmark|blocked using|blocklist|blacklist|dnsbl|\bSBL\b|client host .*rejected|^banner_5\d\d$/i;
+export function firstRecheckDelayMs(probeItem) {
+  const dbg = (probeItem && probeItem.debug) || {};
+  const text = [dbg.rcpt_reply, dbg.confirm_reply, dbg.control_reply, dbg.connect_error].filter(Boolean).join(' | ');
+  if (RUNNER_REFUSED_PATTERN.test(text) || /^banner_5\d\d$/.test(String(dbg.connect_error || ''))) return FAST_RECHECK_DELAY_MS;
+  if (dbg.greylisted_or_temp || /greylist|graylist/i.test(text)) return GREYLIST_RECHECK_DELAY_MS;
+  return FIRST_RECHECK_DELAY_MS;
+}
 export const MAX_DRAIN_BATCH_SIZE = 25;
 export const DISPATCH_LEASE_MS = 20 * 60 * 1000;
 export const QUEUE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -78,7 +99,7 @@ export function enqueueUnknowns(queueRaw, { requestId, chunkIndex = null, result
     ? Number(chunkIndex)
     : null;
   const nowIso = new Date(nowMs).toISOString();
-  const firstAt = new Date(nowMs + FIRST_RECHECK_DELAY_MS).toISOString();
+  const middleAt = new Date(nowMs + MIDDLE_RECHECK_DELAY_MS).toISOString();
   const secondAt = new Date(nowMs + SECOND_RECHECK_DELAY_MS).toISOString();
 
   let addedCount = 0;
@@ -119,6 +140,7 @@ export function enqueueUnknowns(queueRaw, { requestId, chunkIndex = null, result
       continue;
     }
 
+    const firstAt = new Date(nowMs + firstRecheckDelayMs(item)).toISOString();
     queue.items.push({
       id: `${requestId}::${emailLower}`,
       email: emailLower,
@@ -130,7 +152,7 @@ export function enqueueUnknowns(queueRaw, { requestId, chunkIndex = null, result
       maxAttempts: MAX_RECHECK_ATTEMPTS,
       createdAt: nowIso,
       updatedAt: nowIso,
-      scheduledFor: [firstAt, secondAt],
+      scheduledFor: [firstAt, middleAt, secondAt],
       nextAttemptAt: firstAt,
       dispatchedAt: null,
       pendingBatchId: null,
@@ -280,8 +302,8 @@ export function applyBatchResults(queueRaw, { repoDir, batchId, probeResults = [
     const belongsToBatch = entry.pendingBatchId === batchId || batchItemIds.has(entry.id);
     if (!belongsToBatch) continue;
 
-    // Discipline: never exceed 2 attempts or mutate already resolved/exhausted entries
-    if (entry.status !== 'pending' || Number(entry.attempts || 0) >= MAX_RECHECK_ATTEMPTS) {
+    // Discipline: never exceed the entry's own attempt budget or mutate resolved/exhausted entries
+    if (entry.status !== 'pending' || Number(entry.attempts || 0) >= Math.min(MAX_RECHECK_ATTEMPTS, Number(entry.maxAttempts || MAX_RECHECK_ATTEMPTS))) {
       entry.dispatchedAt = null;
       entry.pendingBatchId = null;
       continue;
@@ -327,12 +349,18 @@ export function applyBatchResults(queueRaw, { repoDir, batchId, probeResults = [
       exhaustedCount++;
     } else {
       entry.status = 'pending';
-      const fallbackSecond = new Date(Date.parse(entry.createdAt || nowIso) + SECOND_RECHECK_DELAY_MS).toISOString();
-      const plannedSecond = (Array.isArray(entry.scheduledFor) && entry.scheduledFor[1]) || fallbackSecond;
-      // Never schedule the final attempt sooner than the planned 1h->24h spacing after
-      // the attempt that actually ran (a stalled queue must not burn it immediately).
-      const minGapIso = new Date(nowMs + (SECOND_RECHECK_DELAY_MS - FIRST_RECHECK_DELAY_MS)).toISOString();
-      entry.nextAttemptAt = Date.parse(plannedSecond) > Date.parse(minGapIso) ? plannedSecond : minGapIso;
+      const budget = Math.min(MAX_RECHECK_ATTEMPTS, Number(entry.maxAttempts || MAX_RECHECK_ATTEMPTS));
+      const createdMs = Date.parse(entry.createdAt || nowIso);
+      // Legacy two-attempt entries: the remaining attempt is the ~24 h one.
+      const isFinal = entry.attempts === budget - 1;
+      const fallbackMs = createdMs + (isFinal ? SECOND_RECHECK_DELAY_MS : MIDDLE_RECHECK_DELAY_MS);
+      const planned = Array.isArray(entry.scheduledFor) ? entry.scheduledFor[entry.attempts] : null;
+      const plannedMs = Date.parse(planned || '') || fallbackMs;
+      // Never schedule the next attempt sooner than the minimum gap after the attempt that
+      // actually ran (a stalled queue must not burn it immediately). The final attempt
+      // keeps the v1.3 rule: at least 23 h after the previous one.
+      const gapMs = isFinal ? (SECOND_RECHECK_DELAY_MS - FIRST_RECHECK_DELAY_MS) : (MIN_GAP_AFTER_ATTEMPT_MS[entry.attempts] || 0);
+      entry.nextAttemptAt = new Date(Math.max(plannedMs, nowMs + gapMs)).toISOString();
     }
     updatedCount++;
 
@@ -452,6 +480,13 @@ if (isCli) {
       writeJsonAtomic(queuePath, queue);
     }
     console.log(`recheck-queue enqueue: added=${addedCount} linked=${linkedCount} total=${queue.items.length}`);
+  } else if (cmd === 'fast-count') {
+    // v1.6: how many UNKNOWNs in a finished run were refusals of the runner itself
+    // (worth a re-check from a fresh runner in ~10 min). Prints a number, never fails.
+    const probeResults = readJsonSafe(opts.results, []);
+    const n = (Array.isArray(probeResults) ? probeResults : []).filter((r) =>
+      String(r?.is_reachable || '').toLowerCase() === 'unknown' && firstRecheckDelayMs(r) === FAST_RECHECK_DELAY_MS).length;
+    console.log(String(n));
   } else if (cmd === 'select') {
     const batchId = opts.batch;
     if (!batchId) {
@@ -498,7 +533,7 @@ if (isCli) {
       `recheck-queue apply: updated=${summary.updatedCount} resolved=${summary.resolvedCount} exhausted=${summary.exhaustedCount} files=${summary.updatedFileCount}`
     );
   } else {
-    console.error('Unknown command. Expected enqueue | select | apply');
+    console.error('Unknown command. Expected enqueue | fast-count | select | apply');
     process.exit(2);
   }
 }
