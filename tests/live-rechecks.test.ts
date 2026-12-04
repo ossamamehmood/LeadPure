@@ -2,7 +2,7 @@
 // Run: tsx tests/live-rechecks.test.ts
 import { readFileSync } from 'node:fs';
 import {
-  planFollow, diffAnswers, describeDiff, formatWait, nextRecheckMs,
+  planFollow, diffAnswers, verdictOfRow, isPendingUnknown, pickVerdict, describeDiff, formatWait, nextRecheckMs,
   SETTLE_MS, POLL_MS, SLOW_POLL_MS, FOLLOW_HORIZON_MS
 } from '../src/utils/liveRechecks';
 
@@ -72,6 +72,20 @@ const safe = (email: string) => ({ email, status: 'SAFE' });
   const bulkAfter = [{ Email: 'a@x.com', status: 'SAFE' }];
   check('diff uses the sheet email column when rows have no email field', diffAnswers(bulkBefore, bulkAfter, 'Email').newAnswers === 1);
 }
+{
+  // A single check's flat API reply has status 'completed' (the job state) next to the verdict.
+  const flat = { email: 'a@x.com', status: 'completed', verdict: 'UNKNOWN', recheckStatus: 'pending', recheckNextAt: at(T + 15 * MIN) };
+  check('verdict: job state "completed" is never taken as the verdict', verdictOfRow(flat) === 'UNKNOWN');
+  check('verdict: flat single reply is followed as a pending UNKNOWN', isPendingUnknown(flat) && planFollow([flat], T).follow);
+  check('verdict: bulk row with status = verdict still works', verdictOfRow({ status: 'SAFE' }) === 'SAFE' && verdictOfRow({ status: 'invalid' }) === 'INVALID');
+  check('verdict: verdict field wins over a stale status', verdictOfRow({ status: 'UNKNOWN', verdict: 'SAFE' }) === 'SAFE');
+  check('verdict: nothing usable means UNKNOWN', verdictOfRow({ status: 'pending' }) === 'UNKNOWN' && verdictOfRow(null) === 'UNKNOWN');
+  check('pickVerdict keeps the old answer when the fresh reply has none', pickVerdict(undefined, 'completed', undefined, 'INVALID') === 'INVALID');
+  const d = diffAnswers([flat], [{ ...flat, verdict: 'SAFE' }]);
+  check('verdict: diff sees a flat reply turn SAFE', d.newAnswers === 1);
+}
+check('single email message', describeDiff({ newAnswers: 1, checkedAgain: 0, stillUnknown: 0 }, null, T, true) === 'Re-check done: your email now has an answer.');
+check('single email, still unknown', describeDiff({ newAnswers: 0, checkedAgain: 1, stillUnknown: 1 }, T + 6 * 60 * MIN, T, true) === "Re-check done: still no clear answer for your email. We'll try again in about 6 hours.");
 check('wait text: 8 min', formatWait(8 * MIN) === 'about 8 min');
 check('wait text: under a minute', formatWait(20 * 1000) === 'under a minute' && formatWait(-5) === 'under a minute');
 check('wait text: 6 hours', formatWait(6 * 60 * MIN) === 'about 6 hours');

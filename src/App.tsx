@@ -38,6 +38,7 @@ import { ContactData, HistoryItem, ValidationRules } from './types';
 
 import { useToast } from './components/Toast';
 import { useLiveRechecks } from './hooks/useLiveRechecks';
+import { verdictOfRow, pickVerdict } from './utils/liveRechecks';
 
 type AppState = 'upload' | 'mapping' | 'processing' | 'results' | 'rules' | 'history';
 
@@ -330,7 +331,7 @@ export default function App() {
   const handleSingleCompleted = useCallback((resolved: any, reqId?: string) => {
     const emailAddr = String(resolved?.email || '').trim();
     if (!emailAddr || !reqId) return;
-    const verdict = String(resolved?.status || resolved?.verdict || 'UNKNOWN').toUpperCase() as any;
+    const verdict = verdictOfRow(resolved) as any; // not `status`: on a single check that is 'completed'
     if (verdict === 'SAFE') rememberSafeVerdicts([{ email: emailAddr, status: 'SAFE' }]);
     const row = {
       ...resolved,
@@ -539,7 +540,8 @@ export default function App() {
               ...oldRow,
               ...fresh,
               email: fresh.email || oldRow.email,
-              status: String(fresh.status || fresh.verdict || oldRow.status || 'UNKNOWN').toUpperCase(),
+              // fresh verdict first; a single check's flat reply has status 'completed'
+              status: pickVerdict(fresh.verdict, fresh.status, oldRow.verdict, oldRow.status),
               verificationStatus: String(fresh.verificationStatus || fresh.status || 'unknown').toLowerCase(),
               verificationReason: fresh.verificationReason || fresh.ui_reason || oldRow.verificationReason,
               reason: fresh.verificationReason || fresh.ui_reason || oldRow.reason,
