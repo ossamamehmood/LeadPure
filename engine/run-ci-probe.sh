@@ -49,8 +49,10 @@ fi
 
 apply_changes() {
   mkdir -p results
-  if [ ! -f vercel.json ]; then
-    echo '{"ignoreCommand":"exit 0"}' > vercel.json
+  # Every push here would otherwise start a Vercel deployment, and even cancelled ones
+  # count toward the free plan's daily cap (this blocked production deploys once).
+  if ! grep -q deploymentEnabled vercel.json 2>/dev/null; then
+    printf '{\n  "git": { "deploymentEnabled": false },\n  "ignoreCommand": "exit 0"\n}\n' > vercel.json
     git add vercel.json
   fi
 
