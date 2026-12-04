@@ -56,7 +56,7 @@ export function Footer({ variant = 'dashboard', onNavigate }: FooterProps) {
             href="https://ossamamehmood.com"
             target="_blank"
             rel="noreferrer"
-            className="gradient-text font-semibold hover:opacity-85 transition-opacity"
+            className="text-brand-blue font-semibold hover:opacity-85 transition-opacity"
           >
             Built By Ossama Mehmood
           </a>
@@ -231,7 +231,7 @@ export function Footer({ variant = 'dashboard', onNavigate }: FooterProps) {
             href="https://ossamamehmood.com"
             target="_blank"
             rel="noreferrer"
-            className="gradient-text font-semibold hover:opacity-85 transition-opacity"
+            className="text-brand-blue font-semibold hover:opacity-85 transition-opacity"
           >
             Built By Ossama Mehmood
           </a>
