@@ -7,6 +7,7 @@ import { MagneticButton } from './ui/MagneticButton';
 import { StaggerGroup, StaggerItem, EDITORIAL_EASE } from './ui/MotionPrimitives';
 import { ProcessedContact } from '../types';
 import { RecheckStatus } from './RecheckStatus';
+import { verdictOfRow } from '../utils/liveRechecks';
 
 const SINGLE_CHECK_TIMEOUT_MS = 240_000; // 4 minutes hard ceiling
 const FAILURE_HEADLINE =
@@ -42,11 +43,11 @@ export function SingleValidation({
     const live = liveRows[String(result.email).trim().toLowerCase()];
     if (!live) return;
     const changed =
-      String(live.status || '').toUpperCase() !== String(result.status || '').toUpperCase() ||
+      verdictOfRow(live) !== verdictOfRow(result as any) ||
       live.recheckAttempts !== result.recheckAttempts ||
       live.recheckNextAt !== result.recheckNextAt ||
       live.recheckStatus !== result.recheckStatus;
-    if (changed) setResult((prev) => (prev ? { ...prev, ...live } : prev));
+    if (changed) setResult((prev) => (prev ? { ...prev, ...live, verdict: verdictOfRow(live) } : prev));
   }, [liveRows, result]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);

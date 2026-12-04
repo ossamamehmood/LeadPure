@@ -31,7 +31,21 @@ export const GIVE_UP_AFTER_DUE_MS = 45 * 60 * 1000;
 // Rows saved before the server reported a next time: follow them only shortly after the check.
 export const NO_TIME_FOLLOW_MS = 30 * 60 * 1000;
 
-const verdictOf = (r: LiveRow | null | undefined) => String(r?.status || r?.verdict || 'UNKNOWN').toUpperCase();
+// The verdict of a row. A single check's flat API reply carries `status: 'completed'` (the job
+// state) next to `verdict`, while sheet rows carry the verdict in `status`. Take the first field
+// that holds a real verdict, `verdict` first because it always comes from the engine.
+const VERDICTS = new Set(['SAFE', 'RISKY', 'INVALID', 'UNKNOWN']);
+export function pickVerdict(...values: unknown[]): string {
+  for (const v of values) {
+    const u = String(v || '').toUpperCase();
+    if (VERDICTS.has(u)) return u;
+  }
+  return 'UNKNOWN';
+}
+export function verdictOfRow(r: LiveRow | null | undefined): string {
+  return pickVerdict(r?.verdict, r?.status);
+}
+const verdictOf = verdictOfRow;
 
 export function isPendingUnknown(r: LiveRow | null | undefined): boolean {
   return !!r && verdictOf(r) === 'UNKNOWN' && r.recheckStatus !== 'exhausted' && !r.isTimedOutMissing;
@@ -117,7 +131,15 @@ export function formatWait(ms: number): string {
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 // The sentence the page shows (and notifies) after a re-check changed something. '' = nothing new.
-export function describeDiff(d: AnswerDiff, nextAtMs: number | null, nowMs: number): string {
+export function describeDiff(d: AnswerDiff, nextAtMs: number | null, nowMs: number, single = false): string {
+  if (single) {
+    if (d.newAnswers > 0) return 'Re-check done: your email now has an answer.';
+    if (d.checkedAgain > 0) {
+      const next = nextAtMs !== null ? ` We'll try again in ${formatWait(nextAtMs - nowMs)}.` : '';
+      return `Re-check done: still no clear answer for your email.${next}`;
+    }
+    return '';
+  }
   if (d.newAnswers > 0) {
     const rest = d.stillUnknown > 0 ? ` ${plural(d.stillUnknown, 'is', 'are')} still unknown.` : ' Your list is ready to download.';
     return `Re-check done: ${plural(d.newAnswers, 'email now has an answer', 'emails now have an answer')}.${rest}`;

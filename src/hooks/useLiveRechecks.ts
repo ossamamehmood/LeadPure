@@ -88,7 +88,7 @@ export function useLiveRechecks({ history, sync, onChanged, paused = false }: Op
           const before = item;
           const after = await latest.current.sync(item);
           const d = diffAnswers(rowsOf(before), rowsOf(after), before.mappings?.emailKey);
-          const message = describeDiff(d, nextRecheckMs(rowsOf(after)), Date.now());
+          const message = describeDiff(d, nextRecheckMs(rowsOf(after)), Date.now(), before.type === 'single');
           if (message) {
             latest.current.onChanged(before, after, message);
             notify(message);
