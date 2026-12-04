@@ -116,7 +116,7 @@ const MemoizedRow = React.memo(({ contact, mappings }: { contact: any; mappings:
         )}
         {!isTimedOutMissing && !contact.resolvedOnRecheck && verdict === 'UNKNOWN' && (
           <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-            {contact.recheckStatus === 'exhausted' ? 'Final UNKNOWN (2/2 re-checks)' : 're-check pending'}
+            {contact.recheckStatus === 'exhausted' ? `Still unknown after ${contact.recheckMaxAttempts || 3} re-checks` : 'Re-check pending'}
           </div>
         )}
       </div>

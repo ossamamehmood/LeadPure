@@ -44,6 +44,8 @@
 //     is Microsoft's no-such-mailbox reply: user-unknown (two identities still needed);
 // (3) Yahoo/AOL "This user doesn't have a ... account" reads as user-unknown;
 // (4) identity A is verify@leadpureai.vercel.app (leadpure.ai has no DNS).
+// v1.6.0: no change to how a single check decides. UNKNOWNs are now re-checked up to
+// 3 times, and runner-refused ones from a fresh runner after ~10 min (recheck-queue.mjs).
 // Usage: node engine/probe.mjs <emails.txt> <result.json>
 // Output: JSON array, one Reacher-shaped object per input email.
 
@@ -60,7 +62,7 @@ const FROM_EMAIL = 'verify@leadpureai.vercel.app';
 const HELO_HOST = 'leadpureai.vercel.app';
 const IDENTITY_A = { helo: HELO_HOST, from: FROM_EMAIL };
 const IDENTITY_B = { helo: 'gmail.com', from: 'bssesessional@gmail.com' };
-const ENGINE_VERSION = '1.5.0';
+const ENGINE_VERSION = '1.6.0';
 // A reply that rejects OUR sender identity (not the target mailbox), e.g. iCloud:
 // "450 4.1.8 <verify@leadpure.ai>: Sender address rejected: Domain not found".
 // Consumer mailbox providers Reacher never verifies over SMTP (it uses its headless

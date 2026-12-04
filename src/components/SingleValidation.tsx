@@ -598,7 +598,7 @@ export function SingleValidation({
                       )}
                       {!result.resolvedOnRecheck && verdict === 'UNKNOWN' && (
                         <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-2 relative z-10">
-                          {result.recheckStatus === 'exhausted' ? 'Final UNKNOWN (2/2 re-checks completed)' : 're-check pending (~1h / ~24h)'}
+                          {result.recheckStatus === 'exhausted' ? `Still unknown after ${result.recheckMaxAttempts || 3} automatic re-checks` : 'We\u2019ll check again automatically (up to 3 times over 24 hours)'}
                         </p>
                       )}
                     </GlossyCard>

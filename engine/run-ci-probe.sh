@@ -88,12 +88,28 @@ apply_changes() {
 
 apply_changes
 
+# v1.6: if this run's UNKNOWNs include blocklist refusals of this runner's IP (Spamhaus,
+# Cloudmark...), start the re-check drain now with an ~11 min wait, so those addresses are
+# retried from a fresh runner without depending on GitHub's (often late) cron schedule.
+kick_fast_recheck() {
+  if [ "${IS_RECHECK:-}" = "true" ] || [[ "$REQUEST_ID" == stage_* ]]; then return 0; fi
+  local fast
+  fast=$(node "$GITHUB_WORKSPACE/engine/recheck-queue.mjs" fast-count --results "$GITHUB_WORKSPACE/result.json" 2>/dev/null || echo 0)
+  if [ "${fast:-0}" -gt 0 ] 2>/dev/null; then
+    echo "${fast} address(es) refused this runner's IP (blocklist); re-checking from a fresh runner in ~11 min."
+    gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/recheck-queue.yml/dispatches" \
+      -f ref=main -f "inputs[wait_minutes]=11" >/dev/null 2>&1 \
+      || echo "::warning title=Fast re-check not started::the cron drain will pick these up later"
+  fi
+}
+
 for attempt in 1 2 3 4 5; do
   if git push --quiet origin results; then
     if [ "${IS_RECHECK:-}" = "true" ]; then
       echo "Applied recheck batch ${REQUEST_ID}"
     else
       echo "Published ${TARGET_PATH}"
+      kick_fast_recheck
     fi
     exit 0
   fi

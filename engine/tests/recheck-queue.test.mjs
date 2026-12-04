@@ -3,6 +3,7 @@
 import {
   enqueueUnknowns, selectDueBatch, applyBatchResults,
   FIRST_RECHECK_DELAY_MS, SECOND_RECHECK_DELAY_MS, DISPATCH_LEASE_MS,
+  FAST_RECHECK_DELAY_MS, GREYLIST_RECHECK_DELAY_MS, MIDDLE_RECHECK_DELAY_MS, MAX_RECHECK_ATTEMPTS,
 } from '../recheck-queue.mjs';
 
 let fail = 0;
@@ -18,10 +19,22 @@ check('enqueue keeps only UNKNOWN and dedupes case-insensitively', queue.items.l
 ({ queue } = enqueueUnknowns(queue, { requestId: 'lp_1_a', results: [unk('a@x.com')], nowMs: T0 }));
 check('enqueue is idempotent for the same scan (push retries)', queue.items.length === 1);
 const item = queue.items[0];
-check('first attempt scheduled ~1h after enqueue', Date.parse(item.nextAttemptAt || item.scheduledFor[0]) === T0 + FIRST_RECHECK_DELAY_MS);
+check('greylisted address: first re-check ~30 min after enqueue', Date.parse(item.nextAttemptAt || item.scheduledFor[0]) === T0 + GREYLIST_RECHECK_DELAY_MS);
+check('three attempts planned: first, ~6h, ~24h', item.maxAttempts === 3 && item.scheduledFor.length === 3
+  && Date.parse(item.scheduledFor[1]) === T0 + MIDDLE_RECHECK_DELAY_MS && Date.parse(item.scheduledFor[2]) === T0 + SECOND_RECHECK_DELAY_MS);
+{
+  const blocked = { input: 'z@x.com', is_reachable: 'unknown', debug: { rcpt_reply: '550 5.7.1 Mail from IP 20.14.214.32 was rejected due to listing in Spamhaus SBL.', policy_rejection: { code: 550 } } };
+  const banner = { input: 'y@x.com', is_reachable: 'unknown', debug: { connect_error: 'banner_554' } };
+  const plain = { input: 'w@x.com', is_reachable: 'unknown', debug: { provider_unverifiable: true, rcpt_reply: '250 2.1.5 Recipient OK' } };
+  const q2 = enqueueUnknowns({ items: [] }, { requestId: 'lp_9', results: [blocked, banner, plain], nowMs: T0 }).queue;
+  const at = (em) => Date.parse(q2.items.find((i) => i.email === em).nextAttemptAt) - T0;
+  check('runner on a blocklist: first re-check ~10 min (fresh runner)', at('z@x.com') === FAST_RECHECK_DELAY_MS);
+  check('server refuses every GitHub runner at greeting: normal ~1 h (a fresh runner does not help)', at('y@x.com') === FIRST_RECHECK_DELAY_MS);
+  check('anything else: first re-check ~1 h', at('w@x.com') === FIRST_RECHECK_DELAY_MS);
+}
 
-// select: not due before 1h, due after
-let sel = selectDueBatch(queue, { batchId: 'b1', nowMs: T0 + 30 * 60 * 1000 });
+// select: not due before 30 min, due after
+let sel = selectDueBatch(queue, { batchId: 'b1', nowMs: T0 + 20 * 60 * 1000 });
 check('nothing selected before due time', sel.stats.itemsSelected === 0);
 sel = selectDueBatch(queue, { batchId: 'b1', nowMs: T0 + FIRST_RECHECK_DELAY_MS + 1000 });
 check('due item selected after 1h', sel.stats.itemsSelected === 1 && sel.batch.emails[0] === 'a@x.com');
@@ -33,13 +46,22 @@ check('leased item not re-selected during lease', again.stats.itemsSelected === 
 again = selectDueBatch(JSON.parse(JSON.stringify(queue)), { batchId: 'b3', nowMs: T0 + FIRST_RECHECK_DELAY_MS + DISPATCH_LEASE_MS + 2000 });
 check('stuck lease expires and item is re-selected', again.stats.itemsSelected === 1);
 
-// apply still-UNKNOWN after a long stall: final attempt must keep the 1h->24h spacing
+// apply still-UNKNOWN after a long stall: the next attempt keeps its minimum gap
 const stallNow = T0 + 7 * 24 * H; // queue stalled for a week
 let applied = applyBatchResults(queue, { repoDir: null, batchId: 'b1', probeResults: [unk('a@x.com')], nowMs: stallNow });
 let e = applied.queue.items[0];
 check('attempt counted', e.attempts === 1 && e.status === 'pending');
-check('final attempt not scheduled in the past after a stall',
-  Date.parse(e.nextAttemptAt) >= stallNow + (SECOND_RECHECK_DELAY_MS - FIRST_RECHECK_DELAY_MS), e.nextAttemptAt);
+check('second attempt not scheduled in the past after a stall (>= 4 h later)',
+  Date.parse(e.nextAttemptAt) >= stallNow + 4 * H, e.nextAttemptAt);
+
+// second attempt still UNKNOWN: the final one keeps the 23 h spacing
+{
+  let s2 = selectDueBatch(JSON.parse(JSON.stringify(applied.queue)), { batchId: 'b5', nowMs: Date.parse(e.nextAttemptAt) + 1000 });
+  const t2 = Date.parse(e.nextAttemptAt) + 60000;
+  const a2 = applyBatchResults(s2.queue, { repoDir: null, batchId: 'b5', probeResults: [unk('a@x.com')], nowMs: t2 });
+  const e2 = a2.queue.items[0];
+  check('final (3rd) attempt at least 23 h after the 2nd', e2.attempts === 2 && e2.status === 'pending' && Date.parse(e2.nextAttemptAt) >= t2 + 23 * H, e2.nextAttemptAt);
+}
 
 // second attempt resolves
 let sel2 = selectDueBatch(applied.queue, { batchId: 'b4', nowMs: Date.parse(e.nextAttemptAt) + 1000 });
@@ -52,9 +74,24 @@ check('resolved on re-check with final verdict', e.status === 'resolved' && e.re
 ({ queue } = enqueueUnknowns({ items: [] }, { requestId: 'lp_2_b', results: [unk('c@y.com')], nowMs: T0 }));
 let s = selectDueBatch(queue, { batchId: 'c1', nowMs: T0 + 2 * H });
 let a = applyBatchResults(s.queue, { repoDir: null, batchId: 'c1', probeResults: [unk('c@y.com')], nowMs: T0 + 2 * H });
-s = selectDueBatch(a.queue, { batchId: 'c2', nowMs: T0 + 40 * H });
-a = applyBatchResults(s.queue, { repoDir: null, batchId: 'c2', probeResults: [unk('c@y.com')], nowMs: T0 + 40 * H });
-check('exhausted after 2 attempts, never re-selected', a.queue.items[0].status === 'exhausted' && selectDueBatch(a.queue, { batchId: 'c3', nowMs: T0 + 100 * H }).stats.itemsSelected === 0);
+s = selectDueBatch(a.queue, { batchId: 'c2', nowMs: T0 + 10 * H });
+a = applyBatchResults(s.queue, { repoDir: null, batchId: 'c2', probeResults: [unk('c@y.com')], nowMs: T0 + 10 * H });
+check('still pending after 2 of 3 attempts', a.queue.items[0].status === 'pending' && a.queue.items[0].attempts === 2);
+s = selectDueBatch(a.queue, { batchId: 'c3', nowMs: T0 + 40 * H });
+a = applyBatchResults(s.queue, { repoDir: null, batchId: 'c3', probeResults: [unk('c@y.com')], nowMs: T0 + 40 * H });
+check(`exhausted after ${MAX_RECHECK_ATTEMPTS} attempts, never re-selected`, a.queue.items[0].status === 'exhausted' && a.queue.items[0].attempts === 3 && selectDueBatch(a.queue, { batchId: 'c4', nowMs: T0 + 100 * H }).stats.itemsSelected === 0);
+
+// legacy entries (queued before v1.6 with maxAttempts 2) keep their two-attempt plan
+{
+  const legacy = { items: [{ id: 'old::l@z.com', email: 'l@z.com', scanId: 'old', chunkIndex: null, scans: [{ requestId: 'old', chunkIndex: null }], status: 'pending', attempts: 0, maxAttempts: 2,
+    createdAt: new Date(T0).toISOString(), updatedAt: new Date(T0).toISOString(), scheduledFor: [new Date(T0 + H).toISOString(), new Date(T0 + 24 * H).toISOString()], nextAttemptAt: new Date(T0 + H).toISOString(), history: [] }] };
+  let ls = selectDueBatch(legacy, { batchId: 'l1', nowMs: T0 + 2 * H });
+  let la = applyBatchResults(ls.queue, { repoDir: null, batchId: 'l1', probeResults: [unk('l@z.com')], nowMs: T0 + 2 * H });
+  check('legacy entry: next attempt is its final ~24 h one', Date.parse(la.queue.items[0].nextAttemptAt) >= T0 + 24 * H);
+  ls = selectDueBatch(la.queue, { batchId: 'l2', nowMs: T0 + 30 * H });
+  la = applyBatchResults(ls.queue, { repoDir: null, batchId: 'l2', probeResults: [unk('l@z.com')], nowMs: T0 + 30 * H });
+  check('legacy entry: exhausted after its 2 attempts', la.queue.items[0].status === 'exhausted' && la.queue.items[0].attempts === 2);
+}
 
 console.log(fail ? `${fail} FAILED` : 'ALL PASS');
 process.exit(fail ? 1 : 0);

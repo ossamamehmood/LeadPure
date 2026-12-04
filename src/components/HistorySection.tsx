@@ -210,7 +210,7 @@ export function HistorySection({
                                   </span>
                                 ) : isExhausted ? (
                                   <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                                    Final UNKNOWN (2/2 re-checks completed)
+                                    Still unknown after all automatic re-checks
                                   </span>
                                 ) : (
                                   <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
