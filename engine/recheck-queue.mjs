@@ -240,7 +240,7 @@ export function getEntryDueMs(entry) {
 /**
  * Selects up to MAX_DRAIN_BATCH_SIZE (<= 25) due pending UNKNOWN items and acquires a dispatch lease.
  */
-export function selectDueBatch(queueRaw, { batchId, limit = MAX_DRAIN_BATCH_SIZE, nowMs = Date.now(), forceDue = false, targetScanId = '' } = {}) {
+export function selectDueBatch(queueRaw, { batchId, limit = MAX_DRAIN_BATCH_SIZE, nowMs = Date.now(), forceDue = false, targetScanId = '', preferScanId = '' } = {}) {
   const queue = normalizeQueue(queueRaw, nowMs);
   const cappedLimit = Math.min(MAX_DRAIN_BATCH_SIZE, Math.max(1, Number(limit) || MAX_DRAIN_BATCH_SIZE));
   const nowIso = new Date(nowMs).toISOString();
@@ -269,8 +269,16 @@ export function selectDueBatch(queueRaw, { batchId, limit = MAX_DRAIN_BATCH_SIZE
     return Number.isFinite(dueMs) && dueMs <= nowMs;
   });
 
-  // Oldest due items first
+  // v1.9: the drain a finished check starts for itself takes that check's addresses first
+  // (the person is waiting on the page), then fills the batch with older due items.
+  const prefer = String(preferScanId || '').trim();
+  const isPreferred = (entry) => !!prefer && (entry.scanId === prefer ||
+    (Array.isArray(entry.scans) && entry.scans.some((s) => s.requestId === prefer)));
+  // Oldest due items first (after the preferred scan)
   candidates.sort((a, b) => {
+    const pa = isPreferred(a) ? 0 : 1;
+    const pb = isPreferred(b) ? 0 : 1;
+    if (pa !== pb) return pa - pb;
     const aMs = getEntryDueMs(a);
     const bMs = getEntryDueMs(b);
     return (Number.isFinite(aMs) ? aMs : 0) - (Number.isFinite(bMs) ? bMs : 0);
@@ -603,8 +611,13 @@ async function runCli(cmd, rest) {
       batchId,
       limit: Number(opts.limit || MAX_DRAIN_BATCH_SIZE),
       forceDue: opts['force-due'] === 'true',
-      targetScanId: opts['scan-id'] || ''
+      targetScanId: opts['scan-id'] || '',
+      preferScanId: opts['prefer-scan'] || ''
     });
+    // v1.9: how many due items did not fit in this batch, so the drain can continue.
+    if (opts['out-remaining']) {
+      fs.writeFileSync(opts['out-remaining'], String(Math.max(0, stats.itemsDue - stats.itemsSelected)));
+    }
     if (batch.emails.length > 0) {
       writeJsonAtomic(queuePath, queue, QUEUE_LABEL);
       writeJsonAtomic(path.join(repoDir, BATCHES_RELATIVE_DIR, `${batchId}.json`), batch, QUEUE_LABEL);

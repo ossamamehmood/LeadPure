@@ -48,6 +48,24 @@ check('three attempts planned: first, ~6h, ~24h', item.maxAttempts === 3 && item
   check('kick wait: bad input is 0, never throws', recheckKickWaitMinutes(null) === 0 && recheckKickWaitMinutes([{}]) === 0);
 }
 
+// v1.9: the drain a finished check starts takes that check's addresses first, so a backlog
+// of older due items cannot push the person who is waiting out of the batch.
+{
+  let q = { items: [] };
+  const old = Array.from({ length: 30 }, (_, i) => unk(`old${i}@x.com`));
+  q = enqueueUnknowns(q, { requestId: 'lp_old', results: old, nowMs: T0 - 5 * H }).queue;
+  q = enqueueUnknowns(q, { requestId: 'lp_new', results: [unk('new1@x.com'), unk('new2@x.com')], nowMs: T0 }).queue;
+  const now = T0 + 20 * 60 * 1000;
+  const plain = selectDueBatch(JSON.parse(JSON.stringify(q)), { batchId: 'p0', nowMs: now });
+  check('without a preference the backlog fills the batch (the bug)', plain.stats.itemsSelected === 25 && !plain.batch.emails.includes('new1@x.com'));
+  const pref = selectDueBatch(JSON.parse(JSON.stringify(q)), { batchId: 'p1', nowMs: now, preferScanId: 'lp_new' });
+  check('preferred scan goes first', pref.batch.emails[0] === 'new1@x.com' && pref.batch.emails[1] === 'new2@x.com', JSON.stringify(pref.batch.emails.slice(0, 3)));
+  check('the rest of the batch is still filled with older due items', pref.stats.itemsSelected === 25);
+  check('remaining due is reported so the drain can continue', pref.stats.itemsDue - pref.stats.itemsSelected === 7);
+  const notDue = selectDueBatch(JSON.parse(JSON.stringify(q)), { batchId: 'p2', nowMs: T0 + 60 * 1000, preferScanId: 'lp_new' });
+  check('preference never makes an item due early', !notDue.batch.emails.includes('new1@x.com'));
+}
+
 // select: not due before the first delay, due after
 let sel = selectDueBatch(queue, { batchId: 'b1', nowMs: T0 + 5 * 60 * 1000 });
 check('nothing selected before due time', sel.stats.itemsSelected === 0);
