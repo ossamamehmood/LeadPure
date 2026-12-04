@@ -451,3 +451,13 @@ th a {
     scroll-behavior: auto !important;
   }
 }
+
+/* Touch screens: nav, footer and chip targets grow to 44px (WCAG 2.5.5 enhanced) so they are
+   easy to hit with a thumb. Mouse layouts keep their compact sizes. */
+@media (pointer: coarse) {
+  header nav a, header nav button, footer a, footer button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+  }
+}

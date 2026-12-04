@@ -162,8 +162,16 @@ const FAQS = [
     a: "LeadPure is free, with no credits to buy, and shows you why it gave each answer. It also tidies names and phone numbers in the same sheet. Paid services are a better fit if you need millions of checks a month or a developer API.",
   },
   {
+    q: 'How fast is it? Do I have to come back later?',
+    a: "No waiting around. One address takes about 15 seconds. With a sheet, the first results show up in under a minute and the rest fill in while you watch. Download it the moment it's done. If a mail service won't answer right away, LeadPure tries again from a fresh machine on the spot, and keeps checking afterwards.",
+  },
+  {
+    q: 'Is my list private?',
+    a: "Yes. Names, phone numbers and other columns never leave your computer. The email addresses are checked, then stored scrambled so nobody else can read them. Results are removed after 7 days.",
+  },
+  {
     q: 'What happens to names, phone numbers and other columns?',
-    a: "They never leave your computer. Only the email addresses are checked online.",
+    a: "They never leave your computer. Only the email addresses are checked online, and your download comes back with every column you uploaded.",
   },
 ];
 
@@ -188,19 +196,19 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
             <div className="flex items-center gap-3">
               <span className="h-[1px] w-7 bg-brand-blue/70" aria-hidden="true" />
               <p className="text-xs font-mono font-medium uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">
-                Free email checker
+                Free email checker &middot; No signup
               </p>
             </div>
 
-            <h1 className="text-[2.35rem] sm:text-5xl lg:text-[3.2rem] xl:text-[3.7rem] font-display font-bold tracking-[-0.04em] leading-[1.02] text-app-text">
-              <KineticText text="Verify every inbox" className="text-app-text" />
+            <h1 className="text-[2.35rem] sm:text-5xl lg:text-[3rem] xl:text-[3.35rem] font-display font-bold tracking-[-0.04em] leading-[1.02] text-app-text">
+              <KineticText text="Send only to inboxes" className="text-app-text lg:whitespace-nowrap" />
               <span className="inline-block sm:whitespace-nowrap gradient-text mt-1">
-                before you hit send.
+                that really exist.
               </span>
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-[54ch]">
-              Find out which email addresses are real before you send. LeadPure checks each one with the mail service behind it, without sending your contact anything, and tells you in plain words: safe to send, risky, bad, or couldn&rsquo;t tell. One address or a whole sheet of up to 5,000.
+              Type an address or drop in your sheet. LeadPure asks each mail service if the inbox is real, without emailing anyone, and sorts your list into send, be careful and remove. Results start showing in seconds. Free for up to 5,000 addresses at a time.
             </p>
 
             {/* Quick-Check Form */}
@@ -246,18 +254,19 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
             </form>
 
             {/* Proof strip: only facts that hold for every check (see docs/RELIABILITY_PLAN.md).
-                "2" = an address is only marked INVALID when two separate sender identities both
-                get a user-unknown reply from the mail server (engine/probe.mjs). */}
+                "< 1 min": measured on the live site, a 60-row sheet showed its first rows at 35 s
+                and finished at 53 s (first batch is 10 rows, api/_lib/chunkPlan.ts); a single
+                address takes ~15 s. */}
             <dl className="grid grid-cols-3 gap-3 sm:gap-6 pt-5 border-t border-app-border max-w-lg">
-              <div className="flex flex-col-reverse">
+              <div className="flex flex-col-reverse justify-end">
                 <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Emails sent to your contacts</dt>
                 <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">0</dd>
               </div>
-              <div className="flex flex-col-reverse">
-                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Checks before we call an address bad</dt>
-                <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">2</dd>
+              <div className="flex flex-col-reverse justify-end">
+                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">To your first results</dt>
+                <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">&lt;1 min</dd>
               </div>
-              <div className="flex flex-col-reverse">
+              <div className="flex flex-col-reverse justify-end">
                 <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Credits or fees to pay</dt>
                 <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">0</dd>
               </div>
@@ -278,10 +287,10 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
           <div className="space-y-2">
             <p className="text-xs font-mono font-medium uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">How it works</p>
             <h2 id="film-title" className="text-3xl sm:text-4xl font-display font-bold text-app-text tracking-[-0.03em] text-balance">
-              One check, start to finish.
+              From messy list to clean list.
             </h2>
           </div>
-          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">See how one check works, from your list to a clean list you can send. With sound. Captions available.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">Watch a list go in and a clean, ready-to-send list come out. With sound. Captions available.</p>
         </div>
         <Film />
       </section>
@@ -290,10 +299,10 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2 max-w-2xl">
             <p className="text-xs font-mono font-medium uppercase tracking-[0.14em] text-slate-500 dark:text-slate-400">
-              Built Better
+              Why it&rsquo;s different
             </p>
             <h2 className="text-2xl sm:text-4xl font-display font-bold text-app-text tracking-tight text-balance">
-              Fewer false drops. Cleaner spreadsheets.
+              Real leads stay. Bad ones go.
             </h2>
           </div>
           <button
@@ -630,10 +639,10 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
       {/* 6. UNIFIED LIQUID-GLASS HORIZON CTA */}
       <section className="liquid-glass py-12 sm:py-20 text-center space-y-6 relative rounded-3xl sm:rounded-[36px] px-6 overflow-hidden">
         <h2 className="text-3xl sm:text-5xl font-display font-bold tracking-tight text-app-text max-w-2xl mx-auto leading-[1.08] relative z-10">
-          Clean your list. <span className="gradient-text">Protect your inbox.</span>
+          Clean your list. <span className="text-brand-blue">Protect your inbox.</span>
         </h2>
         <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 max-w-lg mx-auto leading-relaxed relative z-10">
-          Verify individual contacts right now or clean your next outreach spreadsheet with zero credit fees.
+          Check one address now or drop in your next outreach sheet. Free, no signup, and your contacts never get a thing.
         </p>
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 pt-2 relative z-10">
           <SparkBurstButton className="w-full sm:w-auto">
@@ -644,10 +653,10 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
           </SparkBurstButton>
           <button
             type="button"
-            onClick={() => onNavigate('/pricing')}
+            onClick={() => document.getElementById('film')?.scrollIntoView({ behavior: shouldReduceMotion ? 'auto' : 'smooth' })}
             className="liquid-glass min-h-[54px] sm:min-h-[58px] px-7 py-3 rounded-full text-sm font-semibold text-app-text flex items-center justify-center gap-2 w-full sm:w-auto transition-[border-color,background-color,box-shadow,transform] duration-200 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
           >
-            <span>Explore Plans &amp; Roadmap</span>
+            <span>Watch how it works</span>
           </button>
         </div>
       </section>
