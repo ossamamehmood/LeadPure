@@ -111,7 +111,7 @@ jobs:
           DISPATCH_COUNT=$(wc -l < ../batch_emails.txt | tr -d ' ')
           echo "Dispatching recheck batch ${BATCH_ID} (items dispatched = ${DISPATCH_COUNT})"
 
-          node -e '
+          BATCH_ID="$BATCH_ID" node -e '
             const fs = require("node:fs");
             const emails = fs.readFileSync("../batch_emails.txt", "utf8").trim();
             const count = emails ? emails.split(/\r?\n/).length : 0;
@@ -142,4 +142,4 @@ jobs:
               console.error(err);
               process.exit(1);
             });
-          ' BATCH_ID="$BATCH_ID"
+          '
