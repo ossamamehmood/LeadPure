@@ -57,7 +57,7 @@ jobs:
       - name: Static Typecheck (TypeScript)
         run: npm run lint
 
-      - name: Run LeadPure AI V14 Test Suite
+      - name: Run LeadPure test suite (engine, queue, API)
         run: npm test
 
       - name: Production Bundle Build (Vite)

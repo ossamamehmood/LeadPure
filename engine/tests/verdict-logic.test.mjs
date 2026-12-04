@@ -11,7 +11,7 @@ let src = fs.readFileSync(path.join(here, '..', 'probe.mjs'), 'utf8');
 src = src.replace('async function probeAcrossCandidates(', 'async function probeAcrossCandidates_real(');
 src = src.replace('async function main()', 'export { probeOnce, DISPOSABLE_DOMAINS };\nasync function main_disabled()');
 src = src.replace(/^main\(\)\.catch.*$/m, '');
-src = src.replace("new URL('../src/lib/disposable-domains.json', import.meta.url)", JSON.stringify(pathToFileURL(path.join(here, '..', '..', 'src', 'lib', 'disposable-domains.json')).href).replace(/^/, 'new URL(') + ')');
+src = src.replace("new URL('./data/disposable-domains.json', import.meta.url)", JSON.stringify(pathToFileURL(path.join(here, '..', 'data', 'disposable-domains.json')).href).replace(/^/, 'new URL(') + ')');
 src = src.replace('async function confirmNoMailHost(', 'async function confirmNoMailHost_real(');
 src += `\nexport let CONFIRM = { confirmed: true }; export function setConfirm(c){ CONFIRM = c; }\nasync function confirmNoMailHost(){ return CONFIRM; }\n`;
 src += `\nlet SCRIPT=[]; export function setScript(s){SCRIPT=s.slice();}\nasync function probeAcrossCandidates(){ const r=SCRIPT.shift(); return {sawConnect:true, connected:true, ...r}; }\n`;

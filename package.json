@@ -4,45 +4,34 @@
   "version": "14.0.0",
   "type": "module",
   "scripts": {
-    "dev": "tsx server.ts",
+    "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "test": "node engine/tests/verdict-logic.test.mjs && tsx test-engine.ts",
-    "test:acceptance": "tsx test-acceptance.ts",
-    "test-engine": "tsx test-determinism.ts"
+    "test": "node engine/tests/verdict-logic.test.mjs && node engine/tests/recheck-queue.test.mjs && tsx tests/api.test.ts"
   },
   "engines": {
     "node": "22.x"
   },
   "dependencies": {
     "@tailwindcss/vite": "4.3.5",
-    "@types/react-window": "2.0.0",
     "@vitejs/plugin-react": "5.2.0",
     "clsx": "2.1.1",
-    "dotenv": "17.2.3",
-    "express": "^5.2.1",
     "libphonenumber-js": "1.13.17",
     "lucide-react": "0.577.0",
-    "mailchecker": "^6.0.21",
     "motion": "12.43.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-dropzone": "15.0.0",
     "react-virtuoso": "4.18.24",
-    "react-window": "2.5.4",
     "tailwind-merge": "3.7.1",
-    "three": "^0.187.0",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.2/xlsx-0.20.2.tgz"
   },
   "devDependencies": {
-    "@types/express": "^5.0.6",
     "@types/node": "22.14.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/react-dropzone": "4.2.2",
-    "@types/three": "^0.187.0",
     "autoprefixer": "10.7.0",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",

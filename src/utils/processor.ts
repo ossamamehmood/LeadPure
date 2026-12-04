@@ -274,7 +274,9 @@ export const processContacts = async (
     });
 
     if (!initRes.ok) {
-      throw new Error(`Dispatch endpoint returned HTTP ${initRes.status}`);
+      let reason = `Dispatch endpoint returned HTTP ${initRes.status}`;
+      try { const j = await initRes.json(); if (j?.ui_reason) reason = j.ui_reason; } catch { /* keep generic */ }
+      throw new Error(reason);
     }
 
     const initData = await initRes.json();

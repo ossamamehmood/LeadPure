@@ -61,7 +61,7 @@ const ROLE_LOCALPARTS = new Set(('info contact hello admin support sales office 
 const DISPOSABLE_SEED = new Set(('mailinator.com guerrillamail.com 10minutemail.com tempmail.com temp-mail.org throwawaymail.com yopmail.com getnada.com trashmail.com fakeinbox.com maildrop.cc dispostable.com mohmal.com sharklasers.com guerrillamailblock.com pokemail.net spam4.me bccto.cc mailnesia.com mailinator.net emailondeck.com tempail.com minuteinbox.com').split(' '));
 // v1.3.4: full disposable list loaded from a REPO-RELATIVE path (issue #1: the old
 // loader used an absolute Windows path and silently loaded nothing in production).
-const DISPOSABLE_LIST_PATH = new URL('../src/lib/disposable-domains.json', import.meta.url);
+const DISPOSABLE_LIST_PATH = new URL('./data/disposable-domains.json', import.meta.url);
 const DISPOSABLE_DOMAINS = (() => {
   const set = new Set(DISPOSABLE_SEED);
   try {
