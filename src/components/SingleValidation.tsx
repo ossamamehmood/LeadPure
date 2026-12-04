@@ -6,6 +6,7 @@ import { GlossyCard } from './ui/GlossyCard';
 import { MagneticButton } from './ui/MagneticButton';
 import { StaggerGroup, StaggerItem, EDITORIAL_EASE } from './ui/MotionPrimitives';
 import { ProcessedContact } from '../types';
+import { RecheckStatus } from './RecheckStatus';
 
 const SINGLE_CHECK_TIMEOUT_MS = 240_000; // 4 minutes hard ceiling
 const FAILURE_HEADLINE =
@@ -20,18 +21,33 @@ interface SingleValidationProps {
   onConsumeInitialEmail?: () => void;
   onVerifyingChange?: (verifying: boolean) => void;
   onCompleted?: (result: Partial<ProcessedContact>, requestId?: string) => void;
+  // v16.4: latest saved answer per email (lower case), followed live by the app.
+  liveRows?: Record<string, any>;
 }
 
 export function SingleValidation({
   initialEmail,
   onConsumeInitialEmail,
   onVerifyingChange,
-  onCompleted
+  onCompleted,
+  liveRows
 }: SingleValidationProps = {}) {
   const [email, setEmail] = useState(initialEmail || '');
   const [isVerifying, setIsVerifying] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [result, setResult] = useState<Partial<ProcessedContact> | null>(null);
+  // v16.4: when a re-check answers this email while the card is open, show it right away.
+  useEffect(() => {
+    if (!result?.email || !liveRows) return;
+    const live = liveRows[String(result.email).trim().toLowerCase()];
+    if (!live) return;
+    const changed =
+      String(live.status || '').toUpperCase() !== String(result.status || '').toUpperCase() ||
+      live.recheckAttempts !== result.recheckAttempts ||
+      live.recheckNextAt !== result.recheckNextAt ||
+      live.recheckStatus !== result.recheckStatus;
+    if (changed) setResult((prev) => (prev ? { ...prev, ...live } : prev));
+  }, [liveRows, result]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [errorDetail, setErrorDetail] = useState<string | null>(null);
 
@@ -596,10 +612,18 @@ export function SingleValidation({
                           {result.recheckResolvedAt ? ` (${new Date(result.recheckResolvedAt).toLocaleString()})` : ''}
                         </p>
                       )}
-                      {!result.resolvedOnRecheck && verdict === 'UNKNOWN' && (
+                      {!result.resolvedOnRecheck && verdict === 'UNKNOWN' && result.recheckStatus === 'exhausted' && (
                         <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-2 relative z-10">
-                          {result.recheckStatus === 'exhausted' ? `Still unknown after ${result.recheckMaxAttempts || 3} automatic re-checks` : 'We\u2019ll check again automatically (up to 3 times over 24 hours)'}
+                          {`Still unknown after ${result.recheckMaxAttempts || 3} automatic re-checks`}
                         </p>
+                      )}
+                      {!result.resolvedOnRecheck && verdict === 'UNKNOWN' && result.recheckStatus !== 'exhausted' && (
+                        <RecheckStatus
+                          rows={[{ ...result, status: 'UNKNOWN' } as any]}
+                          createdAt={(result as any).timestamp || new Date().toISOString()}
+                          className="mt-2 relative z-10"
+                          single
+                        />
                       )}
                     </GlossyCard>
                   </StaggerItem>

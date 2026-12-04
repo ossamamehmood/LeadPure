@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect, Suspense, lazy } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, Suspense, lazy } from 'react';
 import { rememberSafeVerdicts } from './utils/verdictMemory';
 import { MotionConfig, motion, AnimatePresence } from 'motion/react';
 import { Play, X } from 'lucide-react';
@@ -37,6 +37,7 @@ import { loadSavedScanState, clearSavedScanState, SavedScanState } from './utils
 import { ContactData, HistoryItem, ValidationRules } from './types';
 
 import { useToast } from './components/Toast';
+import { useLiveRechecks } from './hooks/useLiveRechecks';
 
 type AppState = 'upload' | 'mapping' | 'processing' | 'results' | 'rules' | 'history';
 
@@ -619,6 +620,38 @@ export default function App() {
     }
   }, [route, appState]);
 
+  // v16.4: follow UNKNOWN re-checks while the page is open and show new answers by themselves.
+  useLiveRechecks({
+    history,
+    sync: syncHistoryItemFromServer,
+    paused: processor.isProcessing,
+    onChanged: (_before, after, message) => {
+      if (appState === 'results' && after.requestId && after.requestId === activeScanRequestId && after.type !== 'single') {
+        processor.setProcessedData(after.processedData);
+        processor.setEliminatedData(after.eliminatedData || []);
+        setProcessingStats((prev: any) => ({
+          ...(prev || {}),
+          arrivedCount: after.processedData.length + (after.eliminatedData || []).length,
+          initialDefinitiveRate: after.initialDefinitiveRate,
+          definitiveRate: after.currentDefinitiveRate
+        }));
+      }
+      toast(message, 'success');
+    }
+  });
+
+  // Latest saved answer per single email, so the single-check card updates itself too.
+  const liveSingleRows = useMemo(() => {
+    const m: Record<string, any> = {};
+    for (const h of history) {
+      if (h.type !== 'single') continue;
+      const row = (h.processedData || [])[0] || (h.eliminatedData || [])[0];
+      const key = String(row?.email || h.fileName || '').trim().toLowerCase();
+      if (key && !m[key]) m[key] = row;
+    }
+    return m;
+  }, [history]);
+
   const loadHistoryItem = (item: HistoryItem) => {
     if (!item.processedData) return;
     processor.setProcessedData(item.processedData);
@@ -798,6 +831,7 @@ export default function App() {
                     onConsumeInitialEmail={() => setPrefillEmail('')}
                     onVerifyingChange={setIsSingleVerifying}
                     onCompleted={handleSingleCompleted}
+                    liveRows={liveSingleRows}
                   />
                   <LeadUpload onDrop={onDrop} />
                 </motion.div>

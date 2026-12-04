@@ -2,10 +2,10 @@ name: recheck-queue
 
 # Automatic UNKNOWN re-check queue drainer: runs every 15 minutes at zero cost on GitHub Actions,
 # selects up to 25 due UNKNOWN addresses and dispatches leadpure-check.yml on a fresh Port-25
-# runner. v1.6 schedule (engine/recheck-queue.mjs): up to 3 re-checks; the first after ~10 min
-# when the runner's IP was on a blocklist, ~30 min for greylisting, ~1 h otherwise; then ~6 h
-# and ~24 h. A finished check starts this workflow itself with wait_minutes=11 when it has
-# blocklist-refused addresses, because GitHub often runs the cron late.
+# runner. v1.9 schedule (engine/recheck-queue.mjs): up to 3 re-checks; the first after ~8 min
+# for greylisting, ~10 min when the runner's IP was on a blocklist, ~15 min otherwise; then
+# ~6 h and ~24 h. A finished check with UNKNOWNs starts this workflow itself, with
+# wait_minutes timed so all of them are due, because GitHub often runs the cron late.
 
 on:
   schedule:
