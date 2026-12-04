@@ -66,14 +66,14 @@ export function ArchitecturePipeline({ theme = 'dark' }: ArchitecturePipelinePro
             onClick={() => setCleaned(false)}
             className={cn(
               'relative px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue',
-              !cleaned ? '!text-white dark:!text-slate-950' : 'text-slate-600 dark:text-slate-400 hover:text-app-text'
+              !cleaned ? '!text-white' : 'text-slate-600 dark:text-slate-400 hover:text-app-text'
             )}
           >
             {!cleaned && (
               <motion.span
                 layoutId="cleaner-mode-pill"
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-full bg-slate-900 dark:bg-white shadow-sm"
+                className="absolute inset-0 rounded-full bg-[#4F46E5] shadow-sm"
               />
             )}
             <span className="relative z-10">Before Cleaning</span>
@@ -85,14 +85,14 @@ export function ArchitecturePipeline({ theme = 'dark' }: ArchitecturePipelinePro
             onClick={() => setCleaned(true)}
             className={cn(
               'relative px-4 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue',
-              cleaned ? '!text-white dark:!text-slate-950' : 'text-slate-600 dark:text-slate-400 hover:text-app-text'
+              cleaned ? '!text-white' : 'text-slate-600 dark:text-slate-400 hover:text-app-text'
             )}
           >
             {cleaned && (
               <motion.span
                 layoutId="cleaner-mode-pill"
                 transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-full bg-slate-900 dark:bg-white shadow-sm"
+                className="absolute inset-0 rounded-full bg-[#4F46E5] shadow-sm"
               />
             )}
             <CheckCircle2 className="w-3.5 h-3.5 relative z-10" aria-hidden="true" />

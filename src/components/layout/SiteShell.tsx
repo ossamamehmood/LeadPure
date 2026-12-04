@@ -39,7 +39,7 @@ export function SiteShell({
     <div className="min-h-[100dvh] bg-app-bg text-app-text font-sans relative selection:bg-brand-blue/30 selection:text-white overflow-x-clip">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[90] px-4 py-2 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-950 text-xs font-semibold shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+        className="skip-link"
       >
         Skip to main content
       </a>
@@ -54,7 +54,7 @@ export function SiteShell({
       <BackgroundMotion variant="hero" />
 
       <div className="sticky top-0 z-50 px-3 sm:px-6 pt-3 sm:pt-4 pointer-events-none">
-        <header className="liquid-glass pointer-events-auto max-w-6xl mx-auto px-3 sm:px-5 h-15 sm:h-16 rounded-full flex items-center justify-between gap-2 sm:gap-4">
+        <header className="liquid-glass liquid-glass--float pointer-events-auto max-w-6xl mx-auto px-3 sm:px-5 h-15 sm:h-16 rounded-full flex items-center justify-between gap-2 sm:gap-4">
           <a
             href="/"
             onClick={(e) => {

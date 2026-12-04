@@ -159,7 +159,7 @@ export function LiveHandshakeVisualizer({ onNavigate, theme = 'dark' }: LiveHand
               className={cn(
                 'px-3.5 py-2 rounded-full text-xs font-semibold min-h-[36px] transition-[color,background-color,box-shadow,transform] duration-200 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue',
                 idx === activeIdx
-                  ? 'bg-slate-900 !text-white dark:bg-white dark:!text-slate-950 shadow-sm'
+                  ? 'bg-[#4F46E5] text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-300 hover:text-app-text bg-white/35 dark:bg-white/[0.04]'
               )}
             >
@@ -231,7 +231,7 @@ export function LiveHandshakeVisualizer({ onNavigate, theme = 'dark' }: LiveHand
           <button
             type="button"
             onClick={() => onNavigate?.('/deliverability')}
-            className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-app-text hover:text-brand-blue transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue rounded-md px-1 py-0.5"
+            className="shrink-0 inline-flex items-center gap-1 text-xs font-semibold text-app-text hover:text-brand-blue transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue rounded-md px-2 min-h-[28px]"
           >
             <span>Details</span>
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />

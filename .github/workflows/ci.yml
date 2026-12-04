@@ -51,6 +51,19 @@ jobs:
               }
             };
             walk(".");
+            // Vercel runs api/*.ts as native ES modules: relative imports must end in .js
+            const apiWalk = (d) => {
+              for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+                const p = path.join(d, e.name);
+                if (e.isDirectory()) { apiWalk(p); continue; }
+                if (!p.endsWith(".ts")) continue;
+                fs.readFileSync(p, "utf8").split(/\r?\n/).forEach((l, i) => {
+                  const m = l.match(/from\s+[\x27"](\.{1,2}\/[^\x27"]+)[\x27"]/);
+                  if (m && !m[1].endsWith(".js")) errs.push("ESM_IMPORT_NEEDS_JS:" + p + ":" + (i + 1));
+                });
+              }
+            };
+            apiWalk("api");
             if (errs.length) { console.error(errs.join("\n")); process.exit(1); }
           '
 

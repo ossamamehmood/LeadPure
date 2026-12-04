@@ -87,7 +87,6 @@ export function Sidebar({ currentTab, setTab, onNavigateHome }: SidebarProps) {
                 Verification Engine
               </span>
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
             </div>
@@ -186,7 +185,7 @@ export function Sidebar({ currentTab, setTab, onNavigateHome }: SidebarProps) {
             aria-expanded={false}
             aria-label="Expand sidebar"
             title="Expand sidebar"
-            className="w-9 h-9 rounded-full border border-white/55 dark:border-white/10 bg-white/40 dark:bg-white/[0.04] hover:bg-white/75 dark:hover:bg-white/[0.10] text-slate-600 dark:text-slate-300 hover:text-app-text flex items-center justify-center transition-[color,background-color,border-color,transform] duration-200 cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+            className="w-11 h-11 rounded-full border border-white/55 dark:border-white/10 bg-white/40 dark:bg-white/[0.04] hover:bg-white/75 dark:hover:bg-white/[0.10] text-slate-600 dark:text-slate-300 hover:text-app-text flex items-center justify-center transition-[color,background-color,border-color,transform] duration-200 cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
           >
             <ChevronRight className="w-4 h-4" aria-hidden="true" />
           </button>
