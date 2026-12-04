@@ -28,12 +28,15 @@ export function Header({ appState, isProcessing, onDownload, onReset, theme, onT
 
   return (
     <header className="px-4 sm:px-8 pt-4 shrink-0 sticky top-0 z-40 pointer-events-none">
-      <div className="liquid-glass pointer-events-auto h-16 sm:h-17 rounded-2xl px-4 sm:px-6 flex items-center justify-between gap-3">
+      <div className="liquid-glass liquid-glass--float pointer-events-auto h-16 sm:h-17 rounded-2xl px-4 sm:px-6 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
-          <h1 className="text-sm sm:text-base font-display font-bold text-app-text tracking-tight truncate">
-            {viewTitle}
-          </h1>
+          {/* Views with their own large title (e.g. the checker) own the page h1. */}
+          {React.createElement(
+            isResults ? 'h1' : 'p',
+            { className: 'text-sm sm:text-base font-display font-bold text-app-text tracking-tight truncate' },
+            viewTitle
+          )}
         </div>
 
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">

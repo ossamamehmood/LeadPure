@@ -49,7 +49,7 @@ export function RuleToggle({ domain, title, description, active, onToggle }: Rul
           </span>
           {active && (
             <span className="text-[10px] font-semibold text-brand-blue flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-brand-blue animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-brand-blue" />
               Active
             </span>
           )}

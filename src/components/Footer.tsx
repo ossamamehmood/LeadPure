@@ -101,7 +101,7 @@ export function Footer({ variant = 'dashboard', onNavigate }: FooterProps) {
             </p>
 
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/55 dark:bg-white/[0.04] border border-white/75 dark:border-app-border text-[11px] font-medium text-slate-700 dark:text-slate-300">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" aria-hidden="true" />
+              <span className="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true" />
               <span>Real-Time Verification Ready</span>
             </div>
           </div>

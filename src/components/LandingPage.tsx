@@ -17,11 +17,11 @@ import { cn } from '../lib/utils';
 import { MagneticButton } from './ui/MagneticButton';
 import { EDITORIAL_EASE } from './ui/MotionPrimitives';
 import { KineticText } from './ui/KineticText';
-import { CounterMetric } from './ui/CounterMetric';
 import { LiquidSpotlightCard } from './ui/LiquidSpotlightCard';
 import { SparkBurstButton } from './ui/SparkBurstButton';
 import { LiveHandshakeVisualizer } from './landing/LiveHandshakeVisualizer';
 import { ArchitecturePipeline } from './landing/ArchitecturePipeline';
+import { EvidenceShowcase } from './landing/EvidenceShowcase';
 import { AppRoutePath } from './Footer';
 
 interface LandingPageProps {
@@ -36,10 +36,9 @@ interface MatrixCell {
 }
 
 /**
- * Technical maintenance reference (non-public):
- * Matrix reflects engine verification checks including dual sender-identity retry,
- * forwarding-domain safeguards, 30s greylist wait handling, catch-all detection,
- * and local Web Worker spreadsheet parsing & normalization.
+ * Comparison rows list only facts a visitor can check on each vendor's own public
+ * pricing/docs pages (rechecked Dec 2026), including where LeadPure is weaker.
+ * Do not add rows about competitors' internal behaviour that cannot be verified.
  */
 const COMPARISON_ROWS: {
   feature: string;
@@ -50,31 +49,31 @@ const COMPARISON_ROWS: {
   reacher: MatrixCell;
 }[] = [
   {
-    feature: 'No monthly credit fees',
-    leadpure: { ok: true, note: 'Zero fees' },
-    zerobounce: { ok: false, note: '100/mo free' },
-    emailable: { ok: false, note: '250 trial' },
-    hunter: { ok: false, note: '50/mo free' },
-    reacher: { ok: false, note: 'Paid / Hosted' },
+    feature: 'Free to use',
+    leadpure: { ok: true, note: 'No credits' },
+    zerobounce: { ok: false, note: '100 free / month' },
+    emailable: { ok: false, note: '250 free once' },
+    hunter: { ok: false, note: '50 credits / month' },
+    reacher: { ok: true, note: 'Self-host (AGPL)' },
   },
   {
-    feature: 'Zero technical setup',
+    feature: 'Nothing to install or host',
     leadpure: { ok: true },
     zerobounce: { ok: true },
     emailable: { ok: true },
     hunter: { ok: true },
-    reacher: { ok: false, note: 'Needs hosting' },
+    reacher: { ok: false, note: 'Needs a port-25 server' },
   },
   {
-    feature: 'Double-checks strict rejections',
-    leadpure: { ok: true },
+    feature: 'Open, auditable code',
+    leadpure: { ok: true, note: 'Public repo' },
     zerobounce: { ok: false },
     emailable: { ok: false },
     hunter: { ok: false },
-    reacher: { ok: false },
+    reacher: { ok: true, note: 'Open source' },
   },
   {
-    feature: 'Flags risky catch-all domains',
+    feature: 'Flags catch-all domains',
     leadpure: { ok: true },
     zerobounce: { ok: true },
     emailable: { ok: true },
@@ -82,7 +81,7 @@ const COMPARISON_ROWS: {
     reacher: { ok: true },
   },
   {
-    feature: 'Automatic name & phone cleanup',
+    feature: 'Name & phone cleanup in the same sheet',
     leadpure: { ok: true },
     zerobounce: { ok: false },
     emailable: { ok: false },
@@ -90,12 +89,20 @@ const COMPARISON_ROWS: {
     reacher: { ok: false },
   },
   {
-    feature: 'Names & notes stay in browser',
-    leadpure: { ok: true },
-    zerobounce: { ok: false, note: 'Uploaded to cloud' },
-    emailable: { ok: false, note: 'Uploaded to cloud' },
-    hunter: { ok: false, note: 'Uploaded to cloud' },
-    reacher: { ok: false, note: 'External sync' },
+    feature: 'Other columns never leave you',
+    leadpure: { ok: true, note: 'Stay in browser' },
+    zerobounce: { ok: false, note: 'List uploaded' },
+    emailable: { ok: false, note: 'List uploaded' },
+    hunter: { ok: false, note: 'List uploaded' },
+    reacher: { ok: true, note: 'Your own server' },
+  },
+  {
+    feature: 'High volume & API',
+    leadpure: { ok: false, note: '5,000 per scan' },
+    zerobounce: { ok: true },
+    emailable: { ok: true },
+    hunter: { ok: true },
+    reacher: { ok: true },
   },
 ];
 
@@ -138,24 +145,24 @@ function ComparisonCell({ cell, primary = false }: { cell: MatrixCell; primary?:
 
 const FAQS = [
   {
-    q: 'How much does LeadPure reduce campaign bounce rates?',
-    a: 'Uncleaned contact lists routinely bounce 15% to 35% of the time. By catching dead inboxes, typos, throwaway accounts, and risky domains before sending, LeadPure helps keep your Safe list under the 1% healthy sending threshold.',
+    q: 'Will LeadPure get my bounce rate to zero?',
+    a: "No tool can honestly promise that: some servers accept every address and bounce later, and inboxes close after you check them. What LeadPure does promise is narrower and checkable. SAFE only appears when the recipient's own mail server accepted the address and rejected a made-up address on the same domain. Anything uncertain is labelled RISKY or UNKNOWN, never SAFE.",
   },
   {
-    q: 'Does LeadPure ever promise an unrealistic 0% bounce rate?',
-    a: 'No honest tool can promise 0% forever because certain business domains accept every username or fill up later. LeadPure labels uncertain domains honestly as Risky or Unconfirmed so you never fly blind.',
+    q: 'How do I know a verdict is right?',
+    a: "Every result shows the evidence: the mail server's own reply, word for word. An address is only marked INVALID when two separate sender identities both get a 'user does not exist' answer, so a server that dislikes one sender cannot wrongly kill a real lead.",
   },
   {
     q: 'Does checking an address send an email to my contact?',
-    a: 'Never. LeadPure quietly confirms mailbox readiness without placing any message inside your prospect inbox.',
+    a: 'Never. LeadPure asks the mail server whether it would accept the address and disconnects before any message is sent. The contact sees nothing.',
   },
   {
-    q: 'Why is LeadPure better than ZeroBounce, Emailable, Hunter, or Reacher?',
-    a: 'You avoid recurring per-credit charges, get automatic cleanup for names and phone numbers in the same spreadsheet, double-checked protection against false rejections, and browser privacy for custom contact columns.',
+    q: 'How is LeadPure different from ZeroBounce, Emailable, Hunter or Reacher?',
+    a: "LeadPure is free with no credits, shows the server's reply behind every verdict, and cleans names and phone numbers in the same sheet. Reacher is the open-source reference its checks are modelled on; LeadPure is its own code and needs no server of yours. The paid services are the better fit for very large volumes or an API.",
   },
   {
-    q: 'What happens to extra spreadsheet columns like names and phone numbers?',
-    a: 'They remain safely inside your browser while formatting. Only email addresses are checked, and finished temporary history clears automatically after 7 days.',
+    q: 'What happens to names, phone numbers and other columns?',
+    a: "They never leave your browser. Only the email column is sent to LeadPure's checker, and temporary results are deleted after 7 days.",
   },
 ];
 
@@ -184,7 +191,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               </p>
             </div>
 
-            <h1 className="text-[1.75rem] sm:text-4xl lg:text-[2.95rem] xl:text-[3.2rem] font-display font-bold tracking-[-0.035em] leading-[1.08] text-app-text">
+            <h1 className="text-[2.35rem] sm:text-5xl lg:text-[3.2rem] xl:text-[3.7rem] font-display font-bold tracking-[-0.04em] leading-[1.02] text-app-text">
               <KineticText text="Verify every inbox" className="text-app-text" />
               <span className="inline-block sm:whitespace-nowrap gradient-text mt-1">
                 before you hit send.
@@ -192,7 +199,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-[54ch]">
-              Check individual contacts right away or clean spreadsheets up to 5,000 rows locally so every campaign lands in active inboxes.
+              LeadPure asks each recipient's own mail server whether the inbox exists, shows you its answer, and marks anything uncertain instead of guessing. Check one address or clean a sheet of up to 5,000.
             </p>
 
             {/* Quick-Check Form */}
@@ -237,33 +244,21 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               </div>
             </form>
 
-            {/* Proof Metrics Strip */}
-            <div className="grid grid-cols-3 gap-3 sm:gap-6 pt-5 border-t border-app-border max-w-lg">
-              <div>
-                <p className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums whitespace-nowrap">
-                  &lt; <CounterMetric to={1} duration={0.75} />%
-                </p>
-                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Target bounces
-                </p>
+            {/* Proof strip: only facts that hold for every check (see docs/RELIABILITY_PLAN.md) */}
+            <dl className="grid grid-cols-3 gap-3 sm:gap-6 pt-5 border-t border-app-border max-w-lg">
+              <div className="flex flex-col-reverse">
+                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Emails sent to contacts</dt>
+                <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">0</dd>
               </div>
-              <div>
-                <p className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums whitespace-nowrap">
-                  <CounterMetric to={5000} separator="," duration={1.05} />
-                </p>
-                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Rows per sheet
-                </p>
+              <div className="flex flex-col-reverse">
+                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Sender identities before any INVALID</dt>
+                <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">2</dd>
               </div>
-              <div>
-                <p className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums whitespace-nowrap">
-                  <CounterMetric to={2} duration={0.7} />x
-                </p>
-                <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Rejection recheck
-                </p>
+              <div className="flex flex-col-reverse">
+                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Verdicts with the server's reply</dt>
+                <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">All</dd>
               </div>
-            </div>
+            </dl>
           </div>
 
           {/* Right Minimalist Glass Inspection Trace */}
@@ -287,7 +282,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
           <button
             type="button"
             onClick={() => onNavigate('/deliverability')}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-app-text hover:text-brand-blue transition-colors cursor-pointer self-start sm:self-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue rounded-md px-1 py-0.5"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-app-text hover:text-brand-blue transition-colors cursor-pointer self-start sm:self-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue rounded-md px-2 min-h-[28px]"
           >
             <span>See how bounce protection works</span>
             <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
@@ -316,7 +311,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
                       className={cn(
                         'px-2.5 py-1 rounded-full transition-[color,background-color,transform] duration-200 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue',
                         passStep === 'first'
-                          ? 'bg-slate-900 !text-white dark:bg-white dark:!text-slate-950'
+                          ? 'bg-[#4F46E5] text-white'
                           : 'text-slate-600 dark:text-slate-300'
                       )}
                     >
@@ -329,7 +324,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
                       className={cn(
                         'px-2.5 py-1 rounded-full transition-[color,background-color,transform] duration-200 active:scale-[0.97] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue',
                         passStep === 'confirmed'
-                          ? 'bg-slate-900 !text-white dark:bg-white dark:!text-slate-950'
+                          ? 'bg-[#4F46E5] text-white'
                           : 'text-slate-600 dark:text-slate-300'
                       )}
                     >
@@ -424,28 +419,32 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               </div>
               <div className="space-y-1.5">
                 <h3 className="text-lg font-display font-bold text-app-text tracking-tight">
-                  Separates Safe, Risky &amp; Busy domains clearly
+                  Four verdicts. No bucket called &ldquo;probably fine&rdquo;.
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Accept-all and busy domains stay isolated for review instead of sneaking into Safe exports.
+                  Accept-all, busy and blocked servers stay out of your SAFE export, each with its reason.
                 </p>
               </div>
-              <div className="space-y-2">
-                <div className="h-2 w-full rounded-full overflow-hidden flex bg-slate-200/70 dark:bg-white/10">
-                  <div className="h-full bg-emerald-500" style={{ width: '64.2%' }} />
-                  <div className="h-full bg-amber-400" style={{ width: '21.4%' }} />
-                  <div className="h-full bg-rose-500" style={{ width: '14.4%' }} />
-                </div>
-                <div className="flex items-center justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">
-                  <span>64.2% Safe</span>
-                  <span>21.4% Risky</span>
-                  <span>14.4% Removed</span>
-                </div>
-              </div>
+              <ul className="grid grid-cols-2 gap-2 text-[11px] leading-snug">
+                {[
+                  ['SAFE', 'verdict-safe', 'Inbox confirmed, not accept-all'],
+                  ['RISKY', 'verdict-risky', 'Accept-all, role or throwaway'],
+                  ['INVALID', 'verdict-invalid', 'Rejected for two identities'],
+                  ['UNKNOWN', 'verdict-unknown', 'Server would not say; re-checked later'],
+                ].map(([label, cls, hint]) => (
+                  <li key={label} className="flex flex-col gap-1">
+                    <span className={cn('verdict-chip self-start', cls)}>{label}</span>
+                    <span className="text-slate-600 dark:text-slate-400">{hint}</span>
+                  </li>
+                ))}
+              </ul>
             </LiquidSpotlightCard>
           </div>
         </div>
       </section>
+
+      {/* 2b. EVIDENCE: real mail-server replies behind each verdict */}
+      <EvidenceShowcase />
 
       {/* 3. INTERACTIVE LIST CLEANING MOTION DEMO */}
       <section id="preview" className="scroll-mt-24">
@@ -550,6 +549,9 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               </tbody>
             </table>
           </div>
+        <p className="text-[11px] text-slate-600 dark:text-slate-400 px-5 sm:px-8 pt-3 pb-5 border-t border-app-border">
+          Based on each vendor&rsquo;s own public pricing and documentation pages. Plans change, so check their sites before deciding.
+        </p>
         </LiquidSpotlightCard>
       </section>
 

@@ -1,0 +1,29 @@
+name: post-deploy-smoke
+
+# After every successful production deployment, call the live API and fail loudly
+# if it returns a server error or non-JSON (e.g. a module that fails to load).
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Live API answers with JSON
+        env:
+          SITE: https://leadpureai.vercel.app
+        run: |
+          set -euo pipefail
+          for path in "/api/check?requestId=lp_1000000000000_000000&mode=manifest" "/"; do
+            code=$(curl -sS -o /tmp/body -w '%{http_code}' --retry 3 --retry-delay 5 "${SITE}${path}")
+            echo "GET ${path} -> ${code}"
+            if [ "$code" -ge 500 ]; then echo "::error title=Production smoke failed::${path} returned ${code}"; head -c 400 /tmp/body; exit 1; fi
+          done
+          code=$(curl -sS -o /tmp/api -w '%{http_code}' "${SITE}/api/check?requestId=lp_1000000000000_000000&mode=manifest")
+          node -e 'JSON.parse(require("fs").readFileSync("/tmp/api","utf8")); console.log("API body is JSON")'

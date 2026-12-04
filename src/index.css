@@ -22,6 +22,13 @@
   --color-app-text: var(--text-color, #F8FAFC);
   --color-app-border: var(--border-color, rgba(255, 255, 255, 0.08));
   --color-app-card: var(--card-color, rgba(13, 16, 23, 0.85));
+
+  /* Verdict palette: one source of truth for landing, dashboard and exports.
+     Text colours meet WCAG AA (4.5:1) on both theme backgrounds. */
+  --color-verdict-safe: var(--verdict-safe);
+  --color-verdict-risky: var(--verdict-risky);
+  --color-verdict-invalid: var(--verdict-invalid);
+  --color-verdict-unknown: var(--verdict-unknown);
 }
 
 :root {
@@ -39,6 +46,17 @@
   --glossy-hover-bg: rgba(255, 255, 255, 0.075);
   --glossy-hover-border: rgba(90, 92, 255, 0.38);
   --glossy-hover-shadow: 0 24px 52px -14px rgba(0, 0, 0, 0.8), 0 0 36px -8px rgba(90, 92, 255, 0.22), inset 1px 1px 0 0 rgba(255, 255, 255, 0.16);
+
+  --verdict-safe: #34D399;
+  --verdict-risky: #FBBF24;
+  --verdict-invalid: #FB7185;
+  --verdict-unknown: #A5B4FC;
+
+  /* Glass: the glossy edge + sheen give the finish; live blur is reserved for
+     surfaces that float over moving content (header, nav, dialogs). */
+  --glass-body: rgba(17, 20, 34, 0.84);
+  --glass-blur: blur(26px) saturate(185%) brightness(1.08);
+  --focus-ring: 0 0 0 2px var(--bg-color), 0 0 0 4px #7C7EFF;
 }
 
 [data-theme='light'] {
@@ -61,6 +79,15 @@
     0 24px 52px -16px rgba(15, 23, 42, 0.16),
     0 8px 24px -6px rgba(90, 92, 255, 0.18),
     inset 0 1.5px 1px 0 rgba(255, 255, 255, 1);
+
+  --verdict-safe: #047857;
+  --verdict-risky: #B45309;
+  --verdict-invalid: #BE123C;
+  --verdict-unknown: #4338CA;
+
+  --glass-body: rgba(255, 255, 255, 0.86);
+  --glass-blur: blur(28px) saturate(195%) brightness(1.04);
+  --focus-ring: 0 0 0 2px var(--bg-color), 0 0 0 4px #4F46E5;
 }
 
 @media (pointer: fine) {
@@ -142,9 +169,7 @@ body {
 .glossy-card {
   position: relative;
   overflow: hidden;
-  background-color: var(--glossy-bg);
-  -webkit-backdrop-filter: blur(22px) saturate(155%);
-  backdrop-filter: blur(22px) saturate(155%);
+  background: var(--glass-body);
   border: 1px solid var(--glossy-border);
   box-shadow: var(--glossy-shadow);
   transition: background-color 0.22s cubic-bezier(0.22, 1, 0.36, 1),
@@ -154,18 +179,10 @@ body {
 }
 
 [data-theme='light'] .glossy-card {
-  background: linear-gradient(
-    145deg,
-    rgba(255, 255, 255, 0.78) 0%,
-    rgba(255, 255, 255, 0.42) 55%,
-    rgba(238, 244, 255, 0.58) 100%
-  );
-  -webkit-backdrop-filter: blur(24px) saturate(185%) brightness(1.04);
-  backdrop-filter: blur(24px) saturate(185%) brightness(1.04);
+  background: var(--glass-body);
 }
 
 .glossy-card:hover {
-  background-color: var(--glossy-hover-bg);
   border-color: var(--glossy-hover-border);
   box-shadow: var(--glossy-hover-shadow);
 }
@@ -173,6 +190,58 @@ body {
 .glossy-card-interactive:hover {
   transform: translateY(-2px);
 }
+
+/* Verdict chip: colour + icon + word, never colour alone. */
+.verdict-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 24px;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.6875rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  background: color-mix(in srgb, currentColor 11%, transparent);
+}
+.verdict-safe { color: var(--verdict-safe); }
+.verdict-risky { color: var(--verdict-risky); }
+.verdict-invalid { color: var(--verdict-invalid); }
+.verdict-unknown { color: var(--verdict-unknown); }
+
+:where(a, button, input, select, textarea, summary, [role='button'], [tabindex]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* WCAG 2.5.8: every text link in navigation and footers gets at least a 24px target. */
+nav a,
+footer a {
+  display: inline-block;
+  padding-block: 4px;
+}
+
+/* Small brand-blue text needs a lighter tint on the dark theme for 4.5:1 contrast. */
+:root:not([data-theme='light']) .text-brand-blue {
+  color: #8486FF;
+}
+
+.skip-link {
+  position: fixed;
+  left: 1rem;
+  top: 1rem;
+  z-index: 1000;
+  min-height: 44px;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: #4F46E5;
+  color: #fff;
+  font-weight: 700;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible { transform: none; }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
@@ -247,9 +316,7 @@ body {
 @layer components {
   .liquid-glass {
     position: relative;
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.068) 0%, rgba(255, 255, 255, 0.025) 100%);
-    -webkit-backdrop-filter: blur(26px) saturate(185%) brightness(1.08);
-    backdrop-filter: blur(26px) saturate(185%) brightness(1.08);
+    background: var(--glass-body);
     border: 1px solid rgba(255, 255, 255, 0.11);
     box-shadow:
       0 20px 50px -16px rgba(0, 0, 0, 0.72),
@@ -283,19 +350,21 @@ body {
   }
 
   .liquid-glass:hover {
-    background: linear-gradient(155deg, rgba(255, 255, 255, 0.088) 0%, rgba(255, 255, 255, 0.035) 100%);
     border-color: rgba(255, 255, 255, 0.18);
+  }
+  /* Floating surfaces (header, nav, dialogs) sit over moving content: keep live blur. */
+  .liquid-glass--float,
+  .glass-panel {
+    background: linear-gradient(155deg, rgba(255, 255, 255, 0.068) 0%, rgba(255, 255, 255, 0.025) 100%);
+    -webkit-backdrop-filter: var(--glass-blur);
+    backdrop-filter: var(--glass-blur);
+  }
+  [data-theme='light'] .liquid-glass--float {
+    background: linear-gradient(150deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.40) 52%, rgba(236, 243, 255, 0.56) 100%);
   }
 
   [data-theme='light'] .liquid-glass {
-    background: linear-gradient(
-      150deg,
-      rgba(255, 255, 255, 0.72) 0%,
-      rgba(255, 255, 255, 0.40) 52%,
-      rgba(236, 243, 255, 0.56) 100%
-    );
-    -webkit-backdrop-filter: blur(28px) saturate(195%) brightness(1.04);
-    backdrop-filter: blur(28px) saturate(195%) brightness(1.04);
+    background: var(--glass-body);
     border: 1px solid rgba(255, 255, 255, 0.90);
     box-shadow:
       0 20px 46px -16px rgba(15, 23, 42, 0.12),
@@ -339,12 +408,6 @@ body {
   }
 
   [data-theme='light'] .liquid-glass:hover {
-    background: linear-gradient(
-      148deg,
-      rgba(255, 255, 255, 0.90) 0%,
-      rgba(255, 255, 255, 0.50) 50%,
-      rgba(235, 242, 255, 0.68) 100%
-    );
     border-color: rgba(255, 255, 255, 1);
   }
 }

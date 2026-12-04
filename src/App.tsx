@@ -13,9 +13,10 @@ import { SiteShell } from './components/layout/SiteShell';
 import { LandingPage } from './components/LandingPage';
 
 // Code-split subpages and workspace views for fast Landing Core Web Vitals
-const Sidebar = lazy(() => import('./components/Sidebar').then((m) => ({ default: m.Sidebar })));
-const Header = lazy(() => import('./components/Header').then((m) => ({ default: m.Header })));
-const MobileNav = lazy(() => import('./components/MobileNav').then((m) => ({ default: m.MobileNav })));
+// Layout chrome loads with the page: lazy-loading it caused a 0.57 layout shift.
+import { Sidebar } from './components/Sidebar';
+import { Header } from './components/Header';
+import { MobileNav } from './components/MobileNav';
 const SingleValidation = lazy(() => import('./components/SingleValidation').then((m) => ({ default: m.SingleValidation })));
 const LeadUpload = lazy(() => import('./components/LeadUpload').then((m) => ({ default: m.LeadUpload })));
 const MappingSection = lazy(() => import('./components/MappingSection').then((m) => ({ default: m.MappingSection })));
@@ -720,7 +721,7 @@ export default function App() {
       <div className="flex min-h-[100dvh] lg:h-screen bg-app-bg text-app-text font-sans overflow-hidden relative selection:bg-brand-blue/30 selection:text-white" data-theme={theme}>
       <a
         href="#workspace-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[90] px-4 py-2 rounded-full bg-slate-900 text-white dark:bg-white dark:text-slate-950 text-xs font-semibold shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-blue"
+        className="skip-link"
       >
         Skip to workspace
       </a>

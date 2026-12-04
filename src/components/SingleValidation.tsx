@@ -349,11 +349,11 @@ export function SingleValidation({
           <Zap className="w-6 h-6 text-brand-blue" />
         </div>
         <div className="min-w-0">
-          <h2 className="text-2xl sm:text-3xl font-display font-bold text-app-text tracking-tight leading-tight">
+          <h1 className="text-3xl sm:text-4xl font-display font-bold text-app-text tracking-[-0.03em] leading-tight">
             Instant Email Checker
-          </h2>
+          </h1>
           <p className="text-xs text-slate-600 dark:text-slate-400 font-medium mt-1 flex items-center gap-2">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
             Real-Time Mailbox Check
           </p>
         </div>

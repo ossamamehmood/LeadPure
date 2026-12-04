@@ -34,9 +34,9 @@ export function LeadUpload({ onDrop }: LeadUploadProps) {
                 No Email Sent
               </span>
             </div>
-            <h3 className="text-xl sm:text-2xl font-display font-bold text-app-text tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-display font-bold text-app-text tracking-tight">
               Live Inbox Check
-            </h3>
+            </h2>
             <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-[13px] mt-2.5 leading-relaxed">
               Connects directly with the recipient mail server to confirm the inbox exists, without sending a message.
             </p>
@@ -48,9 +48,9 @@ export function LeadUpload({ onDrop }: LeadUploadProps) {
             <p className="text-slate-600 dark:text-slate-400 text-[11px] font-semibold uppercase tracking-wider mb-4">
               Bounce Protection
             </p>
-            <h3 className="text-xl sm:text-2xl font-display font-bold text-app-text tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-display font-bold text-app-text tracking-tight">
               Catch-All &amp; Risk Guard
-            </h3>
+            </h2>
             <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-[13px] mt-2.5 leading-relaxed">
               Spots accept-all domains, disposable inboxes, and role addresses, flagging uncertain leads clearly as RISKY instead of guessing.
             </p>
@@ -62,9 +62,9 @@ export function LeadUpload({ onDrop }: LeadUploadProps) {
             <p className="text-slate-600 dark:text-slate-400 text-[11px] font-semibold uppercase tracking-wider mb-4">
               Built For Teams
             </p>
-            <h3 className="text-xl sm:text-2xl font-display font-bold text-app-text tracking-tight">
+            <h2 className="text-xl sm:text-2xl font-display font-bold text-app-text tracking-tight">
               Up to 5,000 Leads
-            </h3>
+            </h2>
             <p className="text-slate-600 dark:text-slate-400 text-xs sm:text-[13px] mt-2.5 leading-relaxed">
               Upload large CSV or Excel spreadsheets with live progress tracking, resumable scans, and clean Excel exports.
             </p>
@@ -118,7 +118,7 @@ export function LeadUpload({ onDrop }: LeadUploadProps) {
                 <span className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Up to 5,000 Leads</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 <span className="text-xs text-slate-600 dark:text-slate-400 font-semibold">Live Progress &amp; Resume</span>
               </div>
             </div>
@@ -130,7 +130,7 @@ export function LeadUpload({ onDrop }: LeadUploadProps) {
             </div>
           </div>
 
-          <input {...getInputProps()} />
+          <input {...getInputProps({ 'aria-label': 'Upload a CSV or Excel file of contacts' })} />
         </div>
       </div>
     </div>
