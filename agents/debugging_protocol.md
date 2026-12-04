@@ -21,4 +21,4 @@
 
 4. **Verify With Repeated Runs**
    - Fix the targeted defect without altering unrelated UI state or retry guarantees.
-   - Confirm passing status across `npm run lint`, `npm test`, `npm run test-engine` (10 iterations), and `npm run build`.
+   - Confirm passing status across `npm run lint`, `npm test` and `npm run build`, then a staging run of the ground-truth set (twice) before merging.

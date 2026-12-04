@@ -213,7 +213,9 @@ export function SingleValidation({
       if (isStale()) return;
 
       if (!postRes.ok) {
-        failNow(`Dispatch endpoint returned HTTP ${postRes.status}`);
+        let reason = `Dispatch endpoint returned HTTP ${postRes.status}`;
+        try { const j = await postRes.json(); if (j?.ui_reason) reason = j.ui_reason; } catch { /* keep generic */ }
+        failNow(reason);
         return;
       }
 

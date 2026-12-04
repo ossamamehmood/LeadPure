@@ -479,9 +479,10 @@ async function inspectTargetFailure(params: {
   return { failed: false as const };
 }
 
+import { isAllowedOrigin, clientIp, takeRateToken, activeProbeRuns, MAX_ACTIVE_RUNS } from './_lib/guard';
+
 export default async function handler(req: any, res: any) {
-  res.setHeader('X-LeadPure-Version', 'v14.0.0');
-  res.setHeader('Cache-Control', 'no-store, max-age=0');
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
 
   // Prefer LEADPURE_* env vars, preserving REACHER_* fallback for backwards compatibility
   const token = process.env.LEADPURE_GH_TOKEN || process.env.REACHER_GH_TOKEN || process.env.GITHUB_TOKEN;
@@ -807,6 +808,9 @@ export default async function handler(req: any, res: any) {
 
     // Sub-action: dispatch subsequent 100-email chunk for an existing bulk request
     if (action === 'dispatch_chunk') {
+      if (!isAllowedOrigin(req.headers?.origin)) {
+        return res.status(403).json({ status: 'failed', ui_reason: 'Checks can only be started from the LeadPure app.' });
+      }
       if (!isValidRequestId(existingReqId)) {
         return res.status(400).json({ error: 'Invalid requestId' });
       }
@@ -852,6 +856,21 @@ export default async function handler(req: any, res: any) {
       } catch (err: any) {
         return res.json({ status: 'failed', ui_reason: `Chunk dispatch error: ${err.message}` });
       }
+    }
+
+    // Abuse protection for NEW scans (continuing chunks of an accepted scan are exempt).
+    if (!isAllowedOrigin(req.headers?.origin)) {
+      return res.status(403).json({ status: 'failed', ui_reason: 'Checks can only be started from the LeadPure app.' });
+    }
+    const rate = takeRateToken(clientIp(req));
+    if (!rate.ok) {
+      res.setHeader('Retry-After', String(rate.retryAfterSec));
+      return res.status(429).json({ status: 'failed', ui_reason: `Too many checks started from your network. Try again in ${Math.ceil(rate.retryAfterSec / 60)} min.` });
+    }
+    const active = await activeProbeRuns(repoOwner, repoName, workflowFile, token);
+    if (active !== null && active >= MAX_ACTIVE_RUNS) {
+      res.setHeader('Retry-After', '60');
+      return res.status(503).json({ status: 'failed', ui_reason: 'Verification capacity is busy right now. Please try again in a minute.' });
     }
 
     // Determine single vs bulk request
