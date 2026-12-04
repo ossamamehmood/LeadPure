@@ -84,7 +84,9 @@ export async function getKeys(labels) {
         const data = await res.json();
         for (const [id, k] of Object.entries(data.keys || {})) cache[requestLabel(id)] = k;
         if (data.queue) cache[QUEUE_LABEL] = data.queue;
-        for (const l of missing) if (cache[l]) console.log(`::add-mask::${cache[l]}`);
+        // Workflow commands are read from stderr too; stdout stays reserved for CLI results
+        // (open-input's mode, seal-text's sealed block).
+        for (const l of missing) if (cache[l]) process.stderr.write(`::add-mask::${cache[l]}\n`);
         saveCache();
         lastErr = null;
         break;

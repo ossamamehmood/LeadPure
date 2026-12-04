@@ -128,14 +128,15 @@ const runEnv = {
   LEADPURE_SEAL_ENDPOINT: `http://127.0.0.1:${port}/api/check?mode=seal-keys`,
   EMAILS_INPUT: api.sealText(kReq, 'a@b.com\nc@d.com'),
 };
+let lastStderr = '';
 const run = (args: string[], e = runEnv) => new Promise<string>((resolve, reject) =>
-  execFile('node', ['engine/seal.mjs', ...args], { env: e }, (err, stdout, stderr) => (err ? reject(new Error(stderr)) : resolve(stdout))));
+  execFile('node', ['engine/seal.mjs', ...args], { env: e }, (err, stdout, stderr) => { lastStderr = stderr; err ? reject(new Error(stderr)) : resolve(stdout); }));
 const inFile = path.join(runnerTemp, 'emails.txt');
 const mode = await run(['open-input', inFile]);
-check('runner opens sealed input', /sealed/.test(mode) && fs.readFileSync(inFile, 'utf8').trim() === 'a@b.com\nc@d.com');
-check('runner masks the key in the log', /::add-mask::/.test(mode));
+check('runner opens sealed input; stdout is exactly "sealed"', mode.trim() === 'sealed' && fs.readFileSync(inFile, 'utf8').trim() === 'a@b.com\nc@d.com');
+check('runner masks the key in the log (stderr)', /::add-mask::/.test(lastStderr));
 const plainMode = await run(['open-input', inFile], { ...runEnv, EMAILS_INPUT: 'z@z.com' });
-check('plain input stays plain', plainMode.trim().endsWith('plain') && fs.readFileSync(inFile, 'utf8').trim() === 'z@z.com');
+check('plain input stays plain', plainMode.trim() === 'plain' && fs.readFileSync(inFile, 'utf8').trim() === 'z@z.com');
 const resIn = path.join(runnerTemp, 'result.json');
 const resOut = path.join(runnerTemp, 'out.json');
 fs.writeFileSync(resIn, JSON.stringify([{ input: 'a@b.com', is_reachable: 'safe' }]));
@@ -146,6 +147,10 @@ check('unsealed run writes plain result', JSON.parse(fs.readFileSync(resOut, 'ut
 let refused = false;
 try { await run(['open-input', inFile], { ...runEnv, RUNNER_TEMP: fs.mkdtempSync(path.join(os.tmpdir(), 'lp-r2-')), ACTIONS_ID_TOKEN_REQUEST_URL: '' }); } catch { refused = true; }
 check('no OIDC token -> sealed input fails loudly', refused);
+// seal-text output must be only the sealed block (it is written straight into a dispatch)
+const stIn = path.join(runnerTemp, 'st.txt'); fs.writeFileSync(stIn, 'q@r.com');
+const stOut = await run(['seal-text', 'recheck_9', stIn], { ...runEnv, RUNNER_TEMP: fs.mkdtempSync(path.join(os.tmpdir(), 'lp-st-')) });
+check('seal-text prints only the sealed block', /^lp1:[A-Za-z0-9_-]+$/.test(stOut) && api.openText(api.deriveKey(master, 'req:recheck_9'), stOut) === 'q@r.com', stOut.slice(0, 40));
 // re-check CLI on a sealed results branch: select then apply, keys fetched by OIDC
 const rqRun = (args: string[], e: any = runEnv) => new Promise<string>((resolve, reject) =>
   execFile('node', ['engine/recheck-queue.mjs', ...args, '--repo-dir', dir], { env: e }, (err, stdout, stderr) => (err ? reject(new Error(stderr)) : resolve(stdout))));
