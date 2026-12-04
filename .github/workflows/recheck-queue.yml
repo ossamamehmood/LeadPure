@@ -38,16 +38,16 @@ permissions:
   actions: write
   id-token: write # v1.7: fetch sealing keys from the LeadPure API (sealed queue)
 
-concurrency:
-  group: recheck-queue-drain
-  cancel-in-progress: false
-
 jobs:
-  drain:
+  # v1.9: the wait runs outside the lock. Before, each timed drain held the lock while it
+  # slept, so a second check's drain could not even start its own wait until the first one
+  # finished, which pushed its re-check from ~15 min to ~30 min. Now waits run side by side
+  # and only the short select-and-send step takes turns.
+  wait:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
-      - name: Wait before draining (fast re-check)
+      - name: Wait before draining (timed re-check)
         if: ${{ inputs.wait_minutes != '' && inputs.wait_minutes != '0' }}
         env:
           WAIT_MINUTES: ${{ inputs.wait_minutes }}
@@ -56,6 +56,17 @@ jobs:
             echo "Waiting ${WAIT_MINUTES} min so due re-checks run from a fresh runner"; sleep $((WAIT_MINUTES * 60))
           fi
 
+  drain:
+    needs: wait
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One drain at a time (the dispatch lease also guards against double sends). If another
+    # drain is already queued, GitHub keeps only the newest; it selects everything due, so
+    # the replaced one loses nothing.
+    concurrency:
+      group: recheck-queue-drain
+      cancel-in-progress: false
+    steps:
       - name: Checkout engine from main
         uses: actions/checkout@v4
         with:

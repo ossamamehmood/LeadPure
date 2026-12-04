@@ -1,5 +1,6 @@
 // Offline tests for src/utils/liveRechecks.ts (v16.4 live re-checks).
 // Run: tsx tests/live-rechecks.test.ts
+import { readFileSync } from 'node:fs';
 import {
   planFollow, diffAnswers, describeDiff, formatWait, nextRecheckMs,
   SETTLE_MS, POLL_MS, SLOW_POLL_MS, FOLLOW_HORIZON_MS
@@ -74,6 +75,17 @@ const safe = (email: string) => ({ email, status: 'SAFE' });
 check('wait text: 8 min', formatWait(8 * MIN) === 'about 8 min');
 check('wait text: under a minute', formatWait(20 * 1000) === 'under a minute' && formatWait(-5) === 'under a minute');
 check('wait text: 6 hours', formatWait(6 * 60 * MIN) === 'about 6 hours');
+
+{
+  // The timed wait must not hold the drain lock, or a second check's re-check slips to ~30 min.
+  const yml = readFileSync(new URL('../.github/workflows/recheck-queue.yml', import.meta.url), 'utf8');
+  const jobs = yml.slice(yml.indexOf('\njobs:'));
+  const waitJob = jobs.slice(jobs.indexOf('\n  wait:'), jobs.indexOf('\n  drain:'));
+  const drainJob = jobs.slice(jobs.indexOf('\n  drain:'));
+  check('workflow: no workflow-level lock', !/^concurrency:/m.test(yml));
+  check('workflow: wait job sleeps and has no lock', /sleep \$\(\(WAIT_MINUTES \* 60\)\)/.test(waitJob) && !/concurrency:/.test(waitJob));
+  check('workflow: drain waits for it and holds the lock', /needs: wait/.test(drainJob) && /group: recheck-queue-drain/.test(drainJob) && !/sleep \$\(\(WAIT_MINUTES/.test(drainJob));
+}
 
 if (fail) { console.error(`${fail} live re-check test(s) failed`); process.exit(1); }
 console.log('live re-check tests passed');
