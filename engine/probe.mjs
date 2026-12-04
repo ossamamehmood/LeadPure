@@ -42,7 +42,8 @@
 //     identity used for INVALID confirmation is always "the other one";
 // (2) consumer Outlook.com/Hotmail "550 5.5.0 ... mailbox unavailable (S2017062302)"
 //     is Microsoft's no-such-mailbox reply: user-unknown (two identities still needed);
-// (3) Yahoo/AOL "This user doesn't have a ... account" reads as user-unknown.
+// (3) Yahoo/AOL "This user doesn't have a ... account" reads as user-unknown;
+// (4) identity A is verify@leadpureai.vercel.app (leadpure.ai has no DNS).
 // Usage: node engine/probe.mjs <emails.txt> <result.json>
 // Output: JSON array, one Reacher-shaped object per input email.
 
@@ -50,8 +51,13 @@ import { promises as dns, Resolver as DnsResolver } from 'node:dns';
 import net from 'node:net';
 import fs from 'node:fs';
 
-const FROM_EMAIL = 'verify@leadpure.ai';
-const HELO_HOST = 'leadpure.ai';
+// v1.5.0: identity A uses the project's own Vercel host. leadpure.ai is not a
+// registered domain (NXDOMAIN), so servers that check the sender's domain replied
+// "Sender address rejected: Domain not found" and never answered about the mailbox.
+// leadpureai.vercel.app resolves and publishes no SPF record of its own. No mail is
+// ever sent from it: it is only the name given in MAIL FROM / EHLO while asking.
+const FROM_EMAIL = 'verify@leadpureai.vercel.app';
+const HELO_HOST = 'leadpureai.vercel.app';
 const IDENTITY_A = { helo: HELO_HOST, from: FROM_EMAIL };
 const IDENTITY_B = { helo: 'gmail.com', from: 'bssesessional@gmail.com' };
 const ENGINE_VERSION = '1.5.0';
