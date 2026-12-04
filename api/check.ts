@@ -109,6 +109,8 @@ async function mapProbeResults(resultArray: any[]) {
         ui_reason = 'This provider accepts every address at check time and bounces later, so the inbox cannot be confirmed';
       } else if (item.debug?.identity_disagreement) {
         ui_reason = 'Mail server gave conflicting policy responses; marked UNKNOWN instead of guessing';
+      } else if (item.debug?.policy_rejection && /spamhaus|cloudmark|dynamic reputation|barracuda|blocklist|blacklist|\bSBL\b|\bRBL\b/i.test(String(item.debug?.rcpt_reply || ''))) {
+        ui_reason = "Our checking server's network address was on a mail blocklist, so this server refused to answer; queued for re-check from a different server";
       } else if (item.debug?.policy_rejection) {
         ui_reason = 'Mail server blocked the verification check by policy; status could not be confirmed';
       } else if (item.debug?.forwarding_rcpt_rejected) {
@@ -117,6 +119,10 @@ async function mapProbeResults(resultArray: any[]) {
         ui_reason = greylistRaw && Number(greylistRaw.count) >= 1
           ? `Mail server temporarily deferred check after ${greylistRaw.count} greylist retries; queued for automatic re-check`
           : 'Mail server is temporarily rate-limiting checks (greylisted); queued for automatic re-check';
+      } else if (/^(helo|ehlo|mailfrom|greeting)_5\d\d/i.test(String(item.debug?.connect_error || ''))) {
+        ui_reason = 'Mail server refused the verification check before the inbox could be asked; kept UNKNOWN';
+      } else if (/^dns_/i.test(String(item.debug?.connect_error || ''))) {
+        ui_reason = 'DNS lookup for this domain failed; kept UNKNOWN rather than calling it invalid';
       } else if (item.debug?.connect_error) {
         ui_reason = 'Could not reach the mail server in time; try again to confirm';
       } else {
@@ -218,10 +224,51 @@ async function fetchRecheckQueue(repoOwner: string, repoName: string, token?: st
     const res = await fetchGithubContent(queueUrl, token, true);
     if (!res.ok) return null;
     const data: any = await res.json();
-    return Array.isArray(data?.items) ? data : null;
+    if (!Array.isArray(data?.items)) return null;
+    await maybeKickRecheckDrain(repoOwner, repoName, token, data);
+    return data;
   } catch {
     return null;
   }
+}
+
+// Self-healing re-check queue: GitHub runs scheduled workflows late or rarely on
+// quiet repos (observed: */15 cron firing about once a day). When the dashboard
+// reads the queue and re-checks are overdue and not leased, start the drain.
+// The drain workflow's concurrency group prevents overlapping runs.
+let lastDrainKickMs = 0;
+async function maybeKickRecheckDrain(repoOwner: string, repoName: string, token: string | undefined, queue: any) {
+  if (!token) return;
+  const now = Date.now();
+  if (now - lastDrainKickMs < 15 * 60 * 1000) return;
+  const updatedMs = Date.parse(queue?.updatedAt || '');
+  if (Number.isFinite(updatedMs) && now - updatedMs < 15 * 60 * 1000) return;
+  const due = queue.items.some((e: any) => {
+    if (e?.status !== 'pending') return false;
+    if (Number(e.attempts || 0) >= Number(e.maxAttempts || 2)) return false;
+    const leased = Date.parse(e.dispatchedAt || '');
+    if (Number.isFinite(leased) && now - leased < 30 * 60 * 1000) return false;
+    const dueMs = Date.parse(e.nextAttemptAt || (Array.isArray(e.scheduledFor) ? e.scheduledFor[Number(e.attempts || 0)] || e.scheduledFor[0] : '') || '');
+    return Number.isFinite(dueMs) && dueMs <= now;
+  });
+  if (!due) return;
+  lastDrainKickMs = now;
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 4000);
+    await fetch(`https://api.github.com/repos/${repoOwner}/${repoName}/actions/workflows/recheck-queue.yml/dispatches`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'LeadPure-Recheck-Kick'
+      },
+      body: JSON.stringify({ ref: 'main' }),
+      signal: ctl.signal
+    });
+    clearTimeout(timer);
+  } catch { /* best effort; the scheduled drain remains as backup */ }
 }
 
 function mergeQueueStatusIntoMapped(mappedList: any[], requestId: string, queueData: any) {

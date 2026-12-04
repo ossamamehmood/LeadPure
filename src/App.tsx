@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect, Suspense, lazy } from 'react';
+import { rememberSafeVerdicts } from './utils/verdictMemory';
 import { MotionConfig, motion, AnimatePresence } from 'motion/react';
 import { Play, X } from 'lucide-react';
 
@@ -328,6 +329,7 @@ export default function App() {
     const emailAddr = String(resolved?.email || '').trim();
     if (!emailAddr || !reqId) return;
     const verdict = String(resolved?.status || resolved?.verdict || 'UNKNOWN').toUpperCase() as any;
+    if (verdict === 'SAFE') rememberSafeVerdicts([{ email: emailAddr, status: 'SAFE' }]);
     const row = {
       ...resolved,
       email: emailAddr,

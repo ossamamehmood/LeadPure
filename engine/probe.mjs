@@ -48,7 +48,7 @@ const BULK_RUN_DEADLINE_MS = 285000; // Leaves buffer inside 6-min per-chunk tim
 const PASS_WAIT_MS = 20000;
 
 const TEMP_REPLY_PATTERN = /\b(450|451|452)\b|greylist|graylist|rate[- ]?limit|too many (requests|connections|messages)|try again( later)?|temporar(il)?y\s+(deferred|rejected|busy|unavailable)|please\s+retry|deferred|come back later/i;
-const PERMANENT_POLICY_BLOCK_PATTERN = /Proofpoint Dynamic Reputation|Cloudmark Sender Intelligence|spamhaus|barracuda|blocklist|blacklisted/i;
+const PERMANENT_POLICY_BLOCK_PATTERN = /Proofpoint Dynamic Reputation|Cloudmark|spamhaus|barracuda|blocklist|blacklisted/i;
 
 function isTemporaryText(text) {
   const s = String(text || '');
@@ -58,7 +58,22 @@ function isTemporaryText(text) {
 }
 
 const ROLE_LOCALPARTS = new Set(('info contact hello admin support sales office bookings booking enquiries inquiries mail team help service services no-reply noreply postmaster webmaster marketing reception frontdesk appointments appointment officeadmin').split(' '));
-const DISPOSABLE_DOMAINS = new Set(('mailinator.com guerrillamail.com 10minutemail.com tempmail.com temp-mail.org throwawaymail.com yopmail.com getnada.com trashmail.com fakeinbox.com maildrop.cc dispostable.com mohmal.com sharklasers.com guerrillamailblock.com pokemail.net spam4.me bccto.cc mailnesia.com mailinator.net emailondeck.com tempail.com minuteinbox.com').split(' '));
+const DISPOSABLE_SEED = new Set(('mailinator.com guerrillamail.com 10minutemail.com tempmail.com temp-mail.org throwawaymail.com yopmail.com getnada.com trashmail.com fakeinbox.com maildrop.cc dispostable.com mohmal.com sharklasers.com guerrillamailblock.com pokemail.net spam4.me bccto.cc mailnesia.com mailinator.net emailondeck.com tempail.com minuteinbox.com').split(' '));
+// v1.3.4: full disposable list loaded from a REPO-RELATIVE path (issue #1: the old
+// loader used an absolute Windows path and silently loaded nothing in production).
+const DISPOSABLE_LIST_PATH = new URL('../src/lib/disposable-domains.json', import.meta.url);
+const DISPOSABLE_DOMAINS = (() => {
+  const set = new Set(DISPOSABLE_SEED);
+  try {
+    const arr = JSON.parse(fs.readFileSync(DISPOSABLE_LIST_PATH, 'utf8'));
+    for (const d of arr) if (typeof d === 'string' && d) set.add(d.trim().toLowerCase());
+  } catch (err) {
+    console.error(`[probe] DISPOSABLE LIST NOT LOADED from ${DISPOSABLE_LIST_PATH.pathname}: ${err && err.message}`);
+  }
+  if (set.size < 1000) console.error(`[probe] WARNING: disposable list has only ${set.size} domains`);
+  else console.log(`[probe] disposable list loaded: ${set.size} domains`);
+  return set;
+})();
 const FREEMAIL_DOMAINS = new Set(('gmail.com googlemail.com outlook.com hotmail.com live.com msn.com yahoo.com yahoo.co.uk aol.com icloud.com me.com mac.com proton.me protonmail.com gmx.com mail.com zoho.com fastmail.com').split(' '));
 const FORWARDING_MX_PATTERNS = [/improvmx/i, /forwardemail/i, /mx\.cloudflare\.net/i, /email-routing/i];
 
@@ -229,7 +244,10 @@ async function probeOnce(email) {
     debug: { backend_name: 'leadpure-own-engine', engine_version: ENGINE_VERSION },
   };
   if (!out.syntax.is_valid_syntax) { out.is_reachable = 'invalid'; return out; }
-  if (out.misc.is_disposable) { out.is_reachable = 'invalid'; out.debug.disposable_domain = true; return out; }
+  // Disposable domain: RISKY (Reacher is_reachable rules), never INVALID. A listed
+  // domain proves the inbox is throwaway, not that it does not exist; with a 9k list
+  // a single bad entry must not be able to produce a false INVALID.
+  if (out.misc.is_disposable) { out.is_reachable = 'risky'; out.debug.disposable_domain = true; return out; }
 
   let mxRecords = [];
   const mxLookup = await lookupMx(domain);
