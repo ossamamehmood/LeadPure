@@ -7,6 +7,7 @@ import { GlossyCard } from './ui/GlossyCard';
 import { StaggerGroup, StaggerItem, AnimatedMetric } from './ui/MotionPrimitives';
 import { MagneticButton } from './ui/MagneticButton';
 import { ProcessedContact } from '../types';
+import { RecheckStatus } from './RecheckStatus';
 import { rememberSafeVerdicts, previousSafeDate } from '../utils/verdictMemory';
 
 interface ResultsDashboardProps {
@@ -361,11 +362,9 @@ export function ResultsDashboard({
               {definitiveCount}/{arrivedTotal} clear verdicts ({unknownCount} UNKNOWN)
             </p>
             {(recheckPendingCount > 0 || onRefreshRechecks) && !isProcessing && (
-              <div className="mt-2.5 flex items-center justify-between gap-2">
+              <div className="mt-2.5 flex items-start justify-between gap-2">
                 {recheckPendingCount > 0 ? (
-                  <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 tabular-nums">
-                    {recheckPendingCount} re-check pending
-                  </span>
+                  <RecheckStatus rows={arrivedAll as any} />
                 ) : (
                   <span />
                 )}

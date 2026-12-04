@@ -100,18 +100,19 @@ apply_changes() {
 
 apply_changes
 
-# v1.6: if this run's UNKNOWNs include blocklist refusals of this runner's IP (Spamhaus,
-# Cloudmark...), start the re-check drain now with an ~11 min wait, so those addresses are
-# retried from a fresh runner without depending on GitHub's (often late) cron schedule.
+# v1.9: if this run has UNKNOWNs, start one re-check drain now, timed so all of them are
+# due (greylist ~8 min, runner blocklisted ~10 min, anything else ~15 min). This keeps the
+# first re-check inside the person's visit instead of depending on GitHub's (often late)
+# cron schedule. The page follows these re-checks live while it stays open.
 kick_fast_recheck() {
   if [ "${IS_RECHECK:-}" = "true" ] || [[ "$REQUEST_ID" == stage_* ]]; then return 0; fi
-  local fast
-  fast=$(node "$GITHUB_WORKSPACE/engine/recheck-queue.mjs" fast-count --results "$GITHUB_WORKSPACE/result.json" 2>/dev/null || echo 0)
-  if [ "${fast:-0}" -gt 0 ] 2>/dev/null; then
-    echo "${fast} address(es) refused this runner's IP (blocklist); re-checking from a fresh runner in ~11 min."
+  local wait
+  wait=$(node "$GITHUB_WORKSPACE/engine/recheck-queue.mjs" kick-wait --results "$GITHUB_WORKSPACE/result.json" 2>/dev/null || echo 0)
+  if [ "${wait:-0}" -gt 0 ] 2>/dev/null; then
+    echo "UNKNOWN address(es) in this run; first re-check runs in ~${wait} min."
     gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/recheck-queue.yml/dispatches" \
-      -f ref=main -f "inputs[wait_minutes]=11" >/dev/null 2>&1 \
-      || echo "::warning title=Fast re-check not started::the cron drain will pick these up later"
+      -f ref=main -f "inputs[wait_minutes]=${wait}" >/dev/null 2>&1 \
+      || echo "::warning title=Re-check not started::the cron drain will pick these up later"
   fi
 }
 

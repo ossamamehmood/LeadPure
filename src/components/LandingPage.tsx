@@ -163,7 +163,7 @@ const FAQS = [
   },
   {
     q: 'How fast is it? Do I have to come back later?',
-    a: "No waiting around. One address takes about 15 seconds. With a sheet, the first results show up in under a minute and the rest fill in while you watch. Download it the moment it's done. If a mail service won't answer right away, LeadPure tries again from a fresh machine on the spot, and keeps checking afterwards.",
+    a: "No waiting around. One address takes about 15 seconds. With a sheet, the first results show up in under a minute and the rest fill in while you watch. Download it the moment it's done. If a mail service won't answer right away, LeadPure tries again from a fresh machine on the spot. Anything still unknown gets checked again within about 15 minutes, and your list updates by itself while the page is open. Switch tabs if you like, and we can notify you.",
   },
   {
     q: 'Is my list private?',

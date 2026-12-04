@@ -5,14 +5,18 @@ import { getKeys, openText, wrap, isSealedWrapper, QUEUE_LABEL, requestLabel } f
 // v1.6: three re-checks instead of two. The first one depends on WHY the address was
 // UNKNOWN: a blocklist refusal of the runner's IP (Spamhaus, Cloudmark...) is retried
 // after ~10 min, because the next run gets a different runner and IP; greylisting after
-// ~30 min; anything else after ~1 h. Then ~6 h and ~24 h after the original check.
+// ~30 min; anything else after ~1 h (v1.9 shortens these, see below). Then ~6 h and ~24 h.
 // Evidence (docs/COMPARISON_REPORT.md): blocklist refusals changed from runner to runner
 // and cleared on a fresh one; refusals of EVERY GitHub runner (IONOS/Cloudfilter banner
 // 554, GoDaddy/Titan "no reverse DNS") cleared on 0 of 21 addresses across two fresh
 // runners, so those keep the normal schedule instead of spending a fast re-check.
-export const FIRST_RECHECK_DELAY_MS = 60 * 60 * 1000; // ~1 hour (default first re-check)
+// v1.9 (live re-checks): people check a list once and leave, so the first re-check has to
+// land while the page is still open. Greylisting servers usually accept a retry after ~5
+// min (postgrey's default is 300 s), so ~8 min; anything else ~15 min instead of ~1 h.
+// The ~6 h and ~24 h attempts are unchanged for servers that stay temporarily unavailable.
+export const FIRST_RECHECK_DELAY_MS = 15 * 60 * 1000; // ~15 min (default first re-check)
 export const FAST_RECHECK_DELAY_MS = 10 * 60 * 1000; // ~10 min (runner IP refused)
-export const GREYLIST_RECHECK_DELAY_MS = 30 * 60 * 1000; // ~30 min (greylisting)
+export const GREYLIST_RECHECK_DELAY_MS = 8 * 60 * 1000; // ~8 min (greylisting)
 export const MIDDLE_RECHECK_DELAY_MS = 6 * 60 * 60 * 1000; // ~6 hours
 export const SECOND_RECHECK_DELAY_MS = 24 * 60 * 60 * 1000; // ~24 hours (final re-check)
 export const MAX_RECHECK_ATTEMPTS = 3;
@@ -27,6 +31,19 @@ export function firstRecheckDelayMs(probeItem) {
   if (RUNNER_IP_BLOCKLISTED_PATTERN.test(text)) return FAST_RECHECK_DELAY_MS;
   if (dbg.greylisted_or_temp || /greylist|graylist/i.test(text)) return GREYLIST_RECHECK_DELAY_MS;
   return FIRST_RECHECK_DELAY_MS;
+}
+// v1.9: how long one drain started by a finished run should wait so that every UNKNOWN of
+// that run is due when it runs (latest first delay + 1 min). 0 when there is no UNKNOWN.
+// The recheck-queue workflow accepts waits up to 20 min. Never throws.
+export function recheckKickWaitMinutes(probeResults) {
+  if (!Array.isArray(probeResults)) return 0;
+  let maxMs = 0;
+  for (const r of probeResults) {
+    if (String(r?.is_reachable || '').toLowerCase() !== 'unknown') continue;
+    maxMs = Math.max(maxMs, firstRecheckDelayMs(r));
+  }
+  if (maxMs === 0) return 0;
+  return Math.min(20, Math.ceil(maxMs / 60000) + 1);
 }
 export const MAX_DRAIN_BATCH_SIZE = 25;
 export const DISPATCH_LEASE_MS = 20 * 60 * 1000;
@@ -572,6 +589,9 @@ async function runCli(cmd, rest) {
     const n = (Array.isArray(probeResults) ? probeResults : []).filter((r) =>
       String(r?.is_reachable || '').toLowerCase() === 'unknown' && firstRecheckDelayMs(r) === FAST_RECHECK_DELAY_MS).length;
     console.log(String(n));
+  } else if (cmd === 'kick-wait') {
+    // v1.9: minutes the follow-up drain should wait (0 = no UNKNOWN, no drain). Never fails.
+    console.log(String(recheckKickWaitMinutes(readJsonSafe(opts.results, []))));
   } else if (cmd === 'select') {
     const batchId = opts.batch;
     if (!batchId) {
@@ -618,7 +638,7 @@ async function runCli(cmd, rest) {
       `recheck-queue apply: updated=${summary.updatedCount} resolved=${summary.resolvedCount} exhausted=${summary.exhaustedCount} files=${summary.updatedFileCount}`
     );
   } else {
-    console.error('Unknown command. Expected enqueue | fast-count | select | apply');
+    console.error('Unknown command. Expected enqueue | fast-count | kick-wait | select | apply');
     process.exit(2);
   }
 }

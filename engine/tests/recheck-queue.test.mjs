@@ -4,6 +4,7 @@ import {
   enqueueUnknowns, selectDueBatch, applyBatchResults,
   FIRST_RECHECK_DELAY_MS, SECOND_RECHECK_DELAY_MS, DISPATCH_LEASE_MS,
   FAST_RECHECK_DELAY_MS, GREYLIST_RECHECK_DELAY_MS, MIDDLE_RECHECK_DELAY_MS, MAX_RECHECK_ATTEMPTS,
+  recheckKickWaitMinutes,
 } from '../recheck-queue.mjs';
 
 let fail = 0;
@@ -19,7 +20,8 @@ check('enqueue keeps only UNKNOWN and dedupes case-insensitively', queue.items.l
 ({ queue } = enqueueUnknowns(queue, { requestId: 'lp_1_a', results: [unk('a@x.com')], nowMs: T0 }));
 check('enqueue is idempotent for the same scan (push retries)', queue.items.length === 1);
 const item = queue.items[0];
-check('greylisted address: first re-check ~30 min after enqueue', Date.parse(item.nextAttemptAt || item.scheduledFor[0]) === T0 + GREYLIST_RECHECK_DELAY_MS);
+check('greylisted address: first re-check ~8 min after enqueue (inside the visit)', GREYLIST_RECHECK_DELAY_MS === 8 * 60 * 1000 && Date.parse(item.nextAttemptAt || item.scheduledFor[0]) === T0 + GREYLIST_RECHECK_DELAY_MS);
+check('default first re-check is ~15 min, so the person still has the page open', FIRST_RECHECK_DELAY_MS === 15 * 60 * 1000);
 check('three attempts planned: first, ~6h, ~24h', item.maxAttempts === 3 && item.scheduledFor.length === 3
   && Date.parse(item.scheduledFor[1]) === T0 + MIDDLE_RECHECK_DELAY_MS && Date.parse(item.scheduledFor[2]) === T0 + SECOND_RECHECK_DELAY_MS);
 {
@@ -29,12 +31,25 @@ check('three attempts planned: first, ~6h, ~24h', item.maxAttempts === 3 && item
   const q2 = enqueueUnknowns({ items: [] }, { requestId: 'lp_9', results: [blocked, banner, plain], nowMs: T0 }).queue;
   const at = (em) => Date.parse(q2.items.find((i) => i.email === em).nextAttemptAt) - T0;
   check('runner on a blocklist: first re-check ~10 min (fresh runner)', at('z@x.com') === FAST_RECHECK_DELAY_MS);
-  check('server refuses every GitHub runner at greeting: normal ~1 h (a fresh runner does not help)', at('y@x.com') === FIRST_RECHECK_DELAY_MS);
-  check('anything else: first re-check ~1 h', at('w@x.com') === FIRST_RECHECK_DELAY_MS);
+  check('server refuses every GitHub runner at greeting: normal ~15 min (a fresh runner does not help)', at('y@x.com') === FIRST_RECHECK_DELAY_MS);
+  check('anything else: first re-check ~15 min', at('w@x.com') === FIRST_RECHECK_DELAY_MS);
 }
 
-// select: not due before 30 min, due after
-let sel = selectDueBatch(queue, { batchId: 'b1', nowMs: T0 + 20 * 60 * 1000 });
+// v1.9: one drain after a finished run, timed so every UNKNOWN of that run is due
+{
+  const blocked = { input: 'z@x.com', is_reachable: 'unknown', debug: { rcpt_reply: '550 5.7.1 listed in Spamhaus SBL' } };
+  const grey = unk('g@x.com');
+  const plain = { input: 'w@x.com', is_reachable: 'unknown', debug: { rcpt_reply: '421 timeout' } };
+  check('kick wait: no UNKNOWN, no drain', recheckKickWaitMinutes([safe('b@x.com')]) === 0);
+  check('kick wait: greylist only -> 9 min', recheckKickWaitMinutes([grey, safe('b@x.com')]) === 9);
+  check('kick wait: blocklist only -> 11 min', recheckKickWaitMinutes([blocked]) === 11);
+  check('kick wait: mixed -> covers the latest (16 min)', recheckKickWaitMinutes([blocked, grey, plain]) === 16);
+  check('kick wait stays within the workflow limit (<= 20)', recheckKickWaitMinutes([plain]) <= 20);
+  check('kick wait: bad input is 0, never throws', recheckKickWaitMinutes(null) === 0 && recheckKickWaitMinutes([{}]) === 0);
+}
+
+// select: not due before the first delay, due after
+let sel = selectDueBatch(queue, { batchId: 'b1', nowMs: T0 + 5 * 60 * 1000 });
 check('nothing selected before due time', sel.stats.itemsSelected === 0);
 sel = selectDueBatch(queue, { batchId: 'b1', nowMs: T0 + FIRST_RECHECK_DELAY_MS + 1000 });
 check('due item selected after 1h', sel.stats.itemsSelected === 1 && sel.batch.emails[0] === 'a@x.com');
