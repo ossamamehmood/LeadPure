@@ -1,5 +1,5 @@
 <div align="center">
-  <a href="https://leadpureai.vercel.app/#film"><img src="public/film/leadpure-launch-poster.jpg" alt="LeadPure launch film: send only to inboxes that really exist (32 seconds)" width="100%" /></a>
+  <a href="https://leadpureai.vercel.app/#film"><img src="public/film/leadpure-film-poster.jpg" alt="LeadPure film: watch how a check works (47 seconds)" width="100%" /></a>
 
   <p>
     <strong>Free email verification that shows its evidence.</strong><br />
@@ -28,9 +28,9 @@
 
 ## The film
 
-<a href="https://leadpureai.vercel.app/#film"><img src="public/film/leadpure-launch-preview.gif" alt="LeadPure launch film preview: click to watch the full film with sound" width="100%"></a>
+<a href="https://leadpureai.vercel.app/#film"><img src="public/film/leadpure-film-preview.gif" alt="LeadPure film preview: click to watch the full film with sound" width="100%"></a>
 
-A 32-second launch film: why bounces cost you deals, and how LeadPure fixes it. Every word is on screen, so it works with the sound off and is ready to share anywhere. [Watch it on the site](https://leadpureai.vercel.app/#film) or [download the MP4](public/film/leadpure-launch.mp4). Its source, so it can be changed and re-rendered, is in [`docs/film/`](docs/film/README.md).
+A 47-second walkthrough of one check, from the mail server's first answer to a clean list: [watch it on the site](https://leadpureai.vercel.app/#film) or [download the MP4](public/film/leadpure-film.mp4). Its source, so it can be changed and re-rendered, is in [`docs/film/`](docs/film/README.md).
 
 ## What you get
 

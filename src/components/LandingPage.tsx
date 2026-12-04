@@ -290,7 +290,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               From messy list to clean list.
             </h2>
           </div>
-          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">Thirty seconds: why bounces hurt, and how LeadPure fixes them. Every word is on screen, so it works with the sound off.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">Watch a list go in and a clean, ready-to-send list come out. With sound. Captions available.</p>
         </div>
         <Film />
       </section>
