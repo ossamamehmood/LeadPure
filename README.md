@@ -28,7 +28,7 @@
 
 ## The film
 
-<a href="https://github.com/ossamamehmood/LeadPure/raw/main/public/film/leadpure-film.mp4"><img src="public/film/leadpure-film-preview.gif" alt="LeadPure film preview: click to play the full film with sound" width="100%"></a>
+<a href="https://leadpureai.vercel.app/#film"><img src="public/film/leadpure-film-preview.gif" alt="LeadPure film preview: click to watch the full film with sound" width="100%"></a>
 
 A 47-second walkthrough of one check, from the mail server's first answer to a clean list: [watch it on the site](https://leadpureai.vercel.app/#film) or [download the MP4](public/film/leadpure-film.mp4). Its source, so it can be changed and re-rendered, is in [`docs/film/`](docs/film/README.md).
 
