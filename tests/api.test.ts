@@ -42,7 +42,9 @@ const mapped = await mapProbeResults([
   base('a@gone.test', { is_reachable: 'invalid', smtp: { is_disabled: true }, debug: { invalid_kind: 'disabled' } }),
   base('a@gmial.com', { is_reachable: 'risky', misc: { did_you_mean: 'a@gmail.com' }, smtp: { is_catch_all: true } }),
   base('a@weird.test', { is_reachable: 'unknown', debug: { null_mx_unconfirmed: true, connect_error: 'dns_null_mx_unconfirmed' } }),
+  base('a@gmial.com', { is_reachable: 'unknown', debug: { sender_rejected_a: 554, identity_disagreement: { a_code: 554, b_code: 554 } } }),
 ]);
+check('both sender identities refused -> says so, not "conflicting"', /refused both of our sender identities/.test(mapped[6].ui_reason), mapped[6].ui_reason);
 check('M365 not-found -> INVALID with Microsoft reason', mapped[0].status === 'INVALID' && /Microsoft 365/.test(mapped[0].ui_reason), mapped[0].ui_reason);
 check('null MX -> INVALID does_not_accept_mail', mapped[1].status === 'INVALID' && mapped[1].sub_status === 'does_not_accept_mail' && /null MX/.test(mapped[1].ui_reason), JSON.stringify([mapped[1].sub_status, mapped[1].ui_reason]));
 check('null MX evidence names RFC 7505', /RFC 7505/.test(mapped[1].evidence), mapped[1].evidence);

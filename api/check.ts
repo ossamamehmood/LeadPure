@@ -109,6 +109,8 @@ export async function mapProbeResults(resultArray: any[]) {
         ui_reason = 'Inbox was accepted but the accept-all safety check got no clear answer; kept UNKNOWN';
       } else if (item.debug?.provider_accepts_all) {
         ui_reason = 'This provider accepts every address at check time and bounces later, so the inbox cannot be confirmed';
+      } else if (item.debug?.sender_rejected_a && Number(item.debug?.identity_disagreement?.b_code) >= 500) {
+        ui_reason = 'Mail server refused both of our sender identities, so the inbox could not be asked; kept UNKNOWN';
       } else if (item.debug?.identity_disagreement) {
         ui_reason = 'Mail server gave conflicting policy responses; marked UNKNOWN instead of guessing';
       } else if (item.debug?.policy_rejection && /spamhaus|cloudmark|dynamic reputation|barracuda|blocklist|blacklist|\bSBL\b|\bRBL\b/i.test(String(item.debug?.rcpt_reply || ''))) {
