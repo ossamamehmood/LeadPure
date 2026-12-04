@@ -413,6 +413,8 @@ export default function App() {
       ...base,
       Verdict: item.status || 'UNKNOWN',
       Reason: item.verificationReason || item.reason || '',
+      Evidence: item.evidence || '',
+      Did_You_Mean: item.didYouMean || '',
       MX_Record: item.mxRecord || '',
       SMTP_Connected: item.smtpValid ? 'Yes' : 'No',
       Catch_All: item.isCatchAll ? 'Yes' : 'No',
