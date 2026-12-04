@@ -45,11 +45,11 @@ const CONTACTS: SampleContact[] = [
     email: 'partners@agency.example',
     outcome: 'Risky',
     tone: 'amber',
-    summary: 'Domain accepts any username typed in, held for review.',
+    summary: 'This company accepts mail for any name, so the inbox can\u2019t be confirmed.',
     signals: [
       { label: 'Format', ok: true },
       { label: 'Domain', ok: true },
-      { label: 'Catch-all', ok: 'warn' },
+      { label: 'Any name', ok: 'warn' }, // catch-all domain
     ],
   },
   {
@@ -73,7 +73,7 @@ const CONTACTS: SampleContact[] = [
     email: 'contact@gateway.example',
     outcome: 'Unconfirmed',
     tone: 'slate',
-    summary: 'Server asked to pause temporarily. Held safely instead of guessing.',
+    summary: 'The mail service asked us to wait. Checked again later instead of guessing.',
     signals: [
       { label: 'Format', ok: true },
       { label: 'Domain', ok: true },

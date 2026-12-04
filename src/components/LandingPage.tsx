@@ -63,7 +63,7 @@ const COMPARISON_ROWS: {
     zerobounce: { ok: true },
     emailable: { ok: true },
     hunter: { ok: true },
-    reacher: { ok: false, note: 'Needs a port-25 server' },
+    reacher: { ok: false, note: 'Needs your own server' },
   },
   {
     feature: 'Open, auditable code',
@@ -74,7 +74,7 @@ const COMPARISON_ROWS: {
     reacher: { ok: true, note: 'Open source' },
   },
   {
-    feature: 'Flags catch-all domains',
+    feature: 'Spots domains that accept any address',
     leadpure: { ok: true },
     zerobounce: { ok: true },
     emailable: { ok: true },
@@ -147,23 +147,23 @@ function ComparisonCell({ cell, primary = false }: { cell: MatrixCell; primary?:
 const FAQS = [
   {
     q: 'Will LeadPure get my bounce rate to zero?',
-    a: "No tool can honestly promise that: some servers accept every address and bounce later, and inboxes close after you check them. What LeadPure does promise is narrower and checkable. SAFE only appears when the recipient's own mail server accepted the address and rejected a made-up address on the same domain. Anything uncertain is labelled RISKY or UNKNOWN, never SAFE.",
+    a: "No tool can honestly promise zero. Some companies accept mail for any address and bounce it later, and people leave jobs after you check. What LeadPure promises is this: an address is only marked Safe when its mail service confirmed the inbox is real. Anything it couldn't confirm is marked Risky or Unknown instead, so you decide.",
   },
   {
     q: 'How do I know a verdict is right?',
-    a: "Every result shows the evidence: the mail server's own reply, word for word. An address is only marked INVALID when two separate sender identities both get a 'user does not exist' answer, so a server that dislikes one sender cannot wrongly kill a real lead.",
+    a: "Every result comes with the reason behind it, and you can open the exact answer the mail service gave. An address is only marked Invalid after it fails two separate checks, so one picky mail filter can't throw away a real lead.",
   },
   {
     q: 'Does checking an address send an email to my contact?',
-    a: 'Never. LeadPure asks the mail server whether it would accept the address and disconnects before any message is sent. The contact sees nothing.',
+    a: 'Never. LeadPure asks the mail service whether the inbox exists and stops before any message is sent. Your contact sees nothing.',
   },
   {
     q: 'How is LeadPure different from ZeroBounce, Emailable, Hunter or Reacher?',
-    a: "LeadPure is free with no credits, shows the server's reply behind every verdict, and cleans names and phone numbers in the same sheet. Reacher is the open-source reference its checks are modelled on; LeadPure is its own code and needs no server of yours. The paid services are the better fit for very large volumes or an API.",
+    a: "LeadPure is free, with no credits to buy, and shows you why it gave each answer. It also tidies names and phone numbers in the same sheet. Paid services are a better fit if you need millions of checks a month or a developer API.",
   },
   {
     q: 'What happens to names, phone numbers and other columns?',
-    a: "They never leave your browser. Only the email column is sent to LeadPure's checker, and temporary results are deleted after 7 days.",
+    a: "They never leave your computer. Only the email addresses are checked online.",
   },
 ];
 
@@ -188,7 +188,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
             <div className="flex items-center gap-3">
               <span className="h-[1px] w-7 bg-brand-blue/70" aria-hidden="true" />
               <p className="text-xs font-mono font-medium uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">
-                Email Hygiene &amp; Deliverability
+                Free email checker
               </p>
             </div>
 
@@ -200,7 +200,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
             </h1>
 
             <p className="text-sm sm:text-base lg:text-lg text-slate-600 dark:text-slate-300 leading-relaxed max-w-[54ch]">
-              LeadPure asks each recipient's own mail server whether the inbox exists, shows you its answer, and marks anything uncertain instead of guessing. Check one address or clean a sheet of up to 5,000.
+              Find out which email addresses are real before you send. LeadPure checks each one with the mail service behind it, without sending your contact anything, and tells you in plain words: safe to send, risky, bad, or couldn&rsquo;t tell. One address or a whole sheet of up to 5,000.
             </p>
 
             {/* Quick-Check Form */}
@@ -245,19 +245,21 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               </div>
             </form>
 
-            {/* Proof strip: only facts that hold for every check (see docs/RELIABILITY_PLAN.md) */}
+            {/* Proof strip: only facts that hold for every check (see docs/RELIABILITY_PLAN.md).
+                "2" = an address is only marked INVALID when two separate sender identities both
+                get a user-unknown reply from the mail server (engine/probe.mjs). */}
             <dl className="grid grid-cols-3 gap-3 sm:gap-6 pt-5 border-t border-app-border max-w-lg">
               <div className="flex flex-col-reverse">
-                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Emails sent to contacts</dt>
+                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Emails sent to your contacts</dt>
                 <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">0</dd>
               </div>
               <div className="flex flex-col-reverse">
-                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Sender identities before any INVALID</dt>
+                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Checks before we call an address bad</dt>
                 <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">2</dd>
               </div>
               <div className="flex flex-col-reverse">
-                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Verdicts with the server's reply</dt>
-                <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">All</dd>
+                <dt className="text-[11px] sm:text-xs text-slate-600 dark:text-slate-400 mt-0.5">Credits or fees to pay</dt>
+                <dd className="text-xl sm:text-2xl font-display font-bold text-app-text tabular-nums">0</dd>
               </div>
             </dl>
           </div>
@@ -279,7 +281,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               One check, start to finish.
             </h2>
           </div>
-          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">From the mail server&rsquo;s first answer to a clean list you can send. With sound. Captions available.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">See how one check works, from your list to a clean list you can send. With sound. Captions available.</p>
         </div>
         <Film />
       </section>
@@ -316,7 +318,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="inline-flex items-center gap-2 text-xs font-semibold text-app-text">
                     <ShieldCheck className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-                    Backup Confirmation
+                    Checked twice
                   </span>
                   <div className="inline-flex p-1 rounded-full bg-white/40 dark:bg-white/[0.05] border border-white/60 dark:border-white/10 text-[11px] font-semibold">
                     <button
@@ -330,7 +332,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
                           : 'text-slate-600 dark:text-slate-300'
                       )}
                     >
-                      Pass 1 Block
+                      First check
                     </button>
                     <button
                       type="button"
@@ -343,16 +345,16 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
                           : 'text-slate-600 dark:text-slate-300'
                       )}
                     >
-                      Pass 2 Recheck
+                      Second check
                     </button>
                   </div>
                 </div>
 
                 <h3 className="text-xl sm:text-2xl font-display font-bold text-app-text tracking-tight">
-                  Double-checks every rejection before dropping a lead
+                  Checks twice before it drops a lead
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed max-w-[58ch]">
-                  Strict corporate firewalls sometimes turn away an initial check. Before removing an address, LeadPure verifies again from a secondary route so real buyers stay in your list.
+                  Some company mail filters turn away the first check. Before LeadPure calls an address bad, it asks again a second way, so real buyers stay on your list.
                 </p>
               </div>
 
@@ -370,13 +372,13 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
                         : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                     )}
                   >
-                    {passStep === 'first' ? 'Blocked by Filter' : 'Recovered: Safe'}
+                    {passStep === 'first' ? 'Turned away' : 'Confirmed: Safe'}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                   {passStep === 'first'
-                    ? 'Single-pass tools stop at the first strict reply and throw away valid buyers.'
-                    : 'LeadPure automatically confirms on a clean second check, saving active pipeline leads.'}
+                    ? 'Tools that check once would drop this real buyer here.'
+                    : 'The second check gets a clear answer, so the lead stays on your list.'}
                 </p>
               </div>
             </LiquidSpotlightCard>
@@ -403,7 +405,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
                   Cleans messy contact columns automatically
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Fixes name capitalization, cities, and international phone formatting right in your browser before exporting.
+                  Fixes name capitals, city names and phone number formats on your own computer, before you download.
                 </p>
               </div>
               <div className="rounded-xl border border-white/55 dark:border-white/[0.08] bg-white/30 dark:bg-white/[0.025] px-3.5 py-3 space-y-1.5 text-xs font-mono">
@@ -426,7 +428,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-2 text-xs font-semibold text-app-text">
                   <Layers className="w-4 h-4 text-brand-pink" aria-hidden="true" />
-                  Honest Risk Buckets
+                  Clear answers
                 </span>
                 <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                   Never Guesses
@@ -434,18 +436,22 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
               </div>
               <div className="space-y-1.5">
                 <h3 className="text-lg font-display font-bold text-app-text tracking-tight">
-                  Four verdicts. No bucket called &ldquo;probably fine&rdquo;.
+                  Four simple answers. No &ldquo;probably fine&rdquo;.
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Accept-all, busy and blocked servers stay out of your SAFE export, each with its reason.
+                  Anything LeadPure couldn&rsquo;t confirm stays out of your Safe list, with a plain reason.
                 </p>
               </div>
               <ul className="grid grid-cols-2 gap-2 text-[11px] leading-snug">
                 {[
-                  ['SAFE', 'verdict-safe', 'Inbox confirmed, not accept-all'],
-                  ['RISKY', 'verdict-risky', 'Accept-all, role or throwaway'],
-                  ['INVALID', 'verdict-invalid', 'Rejected for two identities'],
-                  ['UNKNOWN', 'verdict-unknown', 'Server would not say; re-checked later'],
+                  // Engine meaning (engine/probe.mjs): SAFE = inbox accepted AND a made-up
+                  // address on the same domain refused; RISKY = catch-all, role, disposable or
+                  // full inbox; INVALID = user-unknown from two sender identities, or no mail
+                  // server (two DNS resolvers); UNKNOWN = anything not proven.
+                  ['SAFE', 'verdict-safe', 'The inbox is real. Send.'],
+                  ['RISKY', 'verdict-risky', 'Might not reach a person. Be careful.'],
+                  ['INVALID', 'verdict-invalid', 'Doesn\u2019t exist. Remove it.'],
+                  ['UNKNOWN', 'verdict-unknown', 'Couldn\u2019t tell yet. We check again later.'],
                 ].map(([label, cls, hint]) => (
                   <li key={label} className="flex flex-col gap-1">
                     <span className={cn('verdict-chip self-start', cls)}>{label}</span>
