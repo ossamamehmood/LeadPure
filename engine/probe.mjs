@@ -36,6 +36,13 @@
 // (5) disposable list 67k (MIT + CC0), free-mail label list 24k (MIT), larger role
 //     list, typo suggestion (misc.did_you_mean, never a verdict);
 // (6) bulk runs reuse DNS answers and cap connections per mail server at 2.
+// v1.5.0 changes (from the Reacher / AfterShip / LeadPure 100-address comparison):
+// (1) a server that refuses OUR greeting or sender (EHLO/HELO/MAIL FROM 5xx, e.g.
+//     "Domain not found" for identity A) is asked again as identity B; the second
+//     identity used for INVALID confirmation is always "the other one";
+// (2) consumer Outlook.com/Hotmail "550 5.5.0 ... mailbox unavailable (S2017062302)"
+//     is Microsoft's no-such-mailbox reply: user-unknown (two identities still needed);
+// (3) Yahoo/AOL "This user doesn't have a ... account" reads as user-unknown.
 // Usage: node engine/probe.mjs <emails.txt> <result.json>
 // Output: JSON array, one Reacher-shaped object per input email.
 
@@ -47,7 +54,7 @@ const FROM_EMAIL = 'verify@leadpure.ai';
 const HELO_HOST = 'leadpure.ai';
 const IDENTITY_A = { helo: HELO_HOST, from: FROM_EMAIL };
 const IDENTITY_B = { helo: 'gmail.com', from: 'bssesessional@gmail.com' };
-const ENGINE_VERSION = '1.4.0';
+const ENGINE_VERSION = '1.5.0';
 // A reply that rejects OUR sender identity (not the target mailbox), e.g. iCloud:
 // "450 4.1.8 <verify@leadpure.ai>: Sender address rejected: Domain not found".
 // Consumer mailbox providers Reacher never verifies over SMTP (it uses its headless
@@ -70,12 +77,16 @@ const PERMANENT_POLICY_BLOCK_PATTERN = /Proofpoint Dynamic Reputation|Cloudmark|
 // v1.4.0 reply reader. Patterns are LeadPure's own, written from RFC 3463 enhanced
 // codes, Microsoft's DBEB documentation and replies recorded in our own runs.
 const M365_MX_PATTERN = /\.mail\.protection\.outlook\.com\.?$/i;
+const OUTLOOK_CONSUMER_MX_PATTERN = /\.olc\.protection\.outlook\.com\.?$/i;
+// Microsoft consumer mail's reply for a mailbox that does not exist (seen for made-up
+// outlook.com / hotmail.com addresses; real inboxes got 250 in the same run).
+const OUTLOOK_CONSUMER_NOT_FOUND_PATTERN = /mailbox unavailable.*S2017062302/i;
 const M365_NOT_FOUND_PATTERN = /recipient address rejected:?\s*access denied/i;
 const EXISTS_RATE_PATTERN = /receiving mail (at|too) (a )?(rate|fast)/i;
 const FULL_PATTERN = /\b[45]\.2\.2\b|mailbox (is )?full|over quota|quota exceeded|exceeded (the )?(storage|quota)|insufficient (system )?storage|out of storage/i;
 const POLICY_TEXT_PATTERN = /block(ed|list|-list| list)|black ?list|dnsbl|\brbl\b|reputation|\bspam|banned|relay(ing)? (access )?(denied|not permitted)|not permitted|authenticat|access denied|administrative|prohibited|rate.?limit|too many/i;
 const DISABLED_PATTERN = /\b5\.2\.1\b|(account|mailbox|user)( account)? (has been |is )?(disabled|suspended|closed|deactivated|discontinued|inactive)|disabled (user|account|mailbox)/i;
-const USER_UNKNOWN_PATTERN = /no such (user|mailbox|recipient|account|person)|user(name)? (unknown|not found|does ?n[o']t exist)|unknown (user|recipient|mailbox|local[- ]part)|recipient (unknown|not found|does ?n[o']t exist|invalid)|mailbox (not found|does ?n[o']t exist|unknown)|invalid (recipient|mailbox)|(account|mailbox|address|user) does ?n[o']t exist|not a valid (mailbox|recipient|user)|unrouteable address|no mailbox here/i;
+const USER_UNKNOWN_PATTERN = /no such (user|mailbox|recipient|account|person)|does ?n[o']t have an? [\w.-]{0,40} ?account|user(name)? (unknown|not found|does ?n[o']t exist)|unknown (user|recipient|mailbox|local[- ]part)|recipient (unknown|not found|does ?n[o']t exist|invalid)|mailbox (not found|does ?n[o']t exist|unknown)|invalid (recipient|mailbox)|(account|mailbox|address|user) does ?n[o']t exist|not a valid (mailbox|recipient|user)|unrouteable address|no mailbox here/i;
 
 function enhancedCode(reply) {
   return ((String(reply || '')).match(/(?:^|[\s-])([245]\.\d{1,3}\.\d{1,3})\b/) || [])[1] || '';
@@ -99,6 +110,7 @@ function classifyReply(code, reply, mxHost = '') {
   if (DISABLED_PATTERN.test(text)) return 'disabled';
   // An explicit 5.1.x code is the server's own structured answer (v1.3 rule kept).
   if (enh.startsWith('5.1.')) return 'user_unknown';
+  if (OUTLOOK_CONSUMER_MX_PATTERN.test(mxHost) && OUTLOOK_CONSUMER_NOT_FOUND_PATTERN.test(text)) return 'user_unknown';
   // Without a 5.1.x code, any policy wording wins over user-unknown wording.
   if (POLICY_TEXT_PATTERN.test(text)) return 'policy';
   if (USER_UNKNOWN_PATTERN.test(text)) return 'user_unknown';
@@ -478,6 +490,18 @@ async function probeOnce(email) {
   let rcpt = await probeAcrossCandidates(candidates, probeTarget, activeIdentity, controlEmail);
   out.smtp.can_connect_smtp = !!rcpt.sawConnect;
   if (rcpt.reply) out.debug.rcpt_reply = String(rcpt.reply).slice(0, 200);
+  if (rcpt.code === null && /^(ehlo|helo|mailfrom)_5\d\d$/.test(rcpt.error || '')) {
+    // v1.5.0: the server refused OUR greeting or sender before any mailbox was asked.
+    // That says nothing about the mailbox; ask again as identity B.
+    out.debug.identity_a_refused = rcpt.error;
+    if (rcpt.reply) out.debug.identity_a_reply = String(rcpt.reply).slice(0, 200);
+    const retry = await probeAcrossCandidates(candidates, probeTarget, IDENTITY_B, controlEmail);
+    if (retry.sawConnect) out.smtp.can_connect_smtp = true;
+    if (retry.reply) out.debug.rcpt_reply = String(retry.reply).slice(0, 200);
+    activeIdentity = IDENTITY_B;
+    rcpt = retry;
+  }
+  const otherIdentity = () => (activeIdentity === IDENTITY_A ? IDENTITY_B : IDENTITY_A);
   if (rcpt.code === null) {
     out.debug.connect_error = rcpt.error || 'no_rcpt_code';
     if (isTemporaryText(rcpt.reply || rcpt.error)) out.debug.greylisted_or_temp = 'temp_text';
@@ -501,12 +525,13 @@ async function probeOnce(email) {
       // A rejection of identity A's SENDER says nothing about the mailbox. Ask again
       // under identity B. Only B's 2xx is used (mailbox accepted); a B rejection alone
       // never yields INVALID (that needs two user-unknown answers).
-      const conf = await probeAcrossCandidates(candidates, probeTarget, IDENTITY_B, controlEmail);
+      const confIdentity = otherIdentity();
+      const conf = await probeAcrossCandidates(candidates, probeTarget, confIdentity, controlEmail);
       if (conf.reply) out.debug.confirm_reply = String(conf.reply).slice(0, 200);
       out.debug.sender_rejected_a = rcpt.code;
       if (conf.code !== null && conf.code >= 200 && conf.code < 300) {
         out.debug.identity_disagreement = { a_code: rcpt.code, b_code: conf.code };
-        activeIdentity = IDENTITY_B;
+        activeIdentity = confIdentity;
         rcpt = conf;
         kind = 'accepted';
       } else {
@@ -538,13 +563,15 @@ async function probeOnce(email) {
     // User-unknown or disabled under identity A. Some hosts (Proofpoint PPE,
     // PrivateEmail) reject by SENDER identity with 5.1.x codes for mailboxes that
     // exist: confirm under identity B before calling this mailbox non-existent.
-    const conf = await probeAcrossCandidates(candidates, probeTarget, IDENTITY_B, controlEmail);
+    const confIdentity = otherIdentity();
+    const conf = await probeAcrossCandidates(candidates, probeTarget, confIdentity, controlEmail);
     if (conf.reply) out.debug.confirm_reply = String(conf.reply).slice(0, 200);
     const confKind = conf.code === null ? 'none' : kindOf(conf);
     if (conf.code !== null && conf.code >= 200 && conf.code < 300) {
-      // Identity B accepted: the mailbox exists; A's rejection was sender policy.
+      // The other identity was accepted: the mailbox exists; the first rejection was
+      // sender policy.
       out.debug.identity_disagreement = { a_code: rcpt.code, b_code: conf.code };
-      activeIdentity = IDENTITY_B;
+      activeIdentity = confIdentity;
       rcpt = conf;
     } else if (confKind === 'user_unknown' || confKind === 'disabled') {
       // Two independent sender identities rejected this mailbox: INVALID stands.
