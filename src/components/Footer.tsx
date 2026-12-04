@@ -58,7 +58,7 @@ export function Footer({ variant = 'dashboard', onNavigate }: FooterProps) {
             rel="noreferrer"
             className="gradient-text font-semibold hover:opacity-85 transition-opacity"
           >
-            Built By Ossama Mahmood
+            Built By Ossama Mehmood
           </a>
         </div>
       </footer>
@@ -233,7 +233,7 @@ export function Footer({ variant = 'dashboard', onNavigate }: FooterProps) {
             rel="noreferrer"
             className="gradient-text font-semibold hover:opacity-85 transition-opacity"
           >
-            Built By Ossama Mahmood
+            Built By Ossama Mehmood
           </a>
         </div>
       </div>
