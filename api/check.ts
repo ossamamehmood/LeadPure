@@ -479,7 +479,7 @@ async function inspectTargetFailure(params: {
   return { failed: false as const };
 }
 
-import { isAllowedOrigin, clientIp, takeRateToken, activeProbeRuns, MAX_ACTIVE_RUNS } from './_lib/guard';
+import { isAllowedOrigin, clientIp, takeRateToken, activeProbeRuns, MAX_ACTIVE_RUNS } from './_lib/guard.js';
 
 export default async function handler(req: any, res: any) {
     res.setHeader('Cache-Control', 'no-store, max-age=0');

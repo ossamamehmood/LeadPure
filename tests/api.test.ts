@@ -1,7 +1,7 @@
 // Offline tests for the API layer: abuse guard and evidence line.
 // Run: npx tsx tests/api.test.ts
-import { isAllowedOrigin, takeRateToken, MAX_NEW_SCANS_PER_IP } from '../api/_lib/guard';
-import { buildEvidence } from '../api/check';
+import { isAllowedOrigin, takeRateToken, MAX_NEW_SCANS_PER_IP } from '../api/_lib/guard.js';
+import { buildEvidence } from '../api/check.js';
 
 let fail = 0;
 const check = (name: string, cond: boolean, extra = '') => {
