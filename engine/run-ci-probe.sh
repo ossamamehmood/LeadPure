@@ -39,6 +39,15 @@ else
 fi
 
 apply_changes() {
+  if [[ "$REQUEST_ID" == stage_* ]]; then
+    # STAGING HARNESS ONLY (never merged): keep test verdicts out of results/ and the live queue.
+    mkdir -p staging
+    cp "$GITHUB_WORKSPACE/result.json" "staging/${REQUEST_ID}${CHUNK_INDEX:+-chunk-${CHUNK_INDEX}}.json"
+    git add staging
+    git diff --cached --quiet || git commit --quiet -m "staging ${REQUEST_ID}"
+    TARGET_PATH="staging/${REQUEST_ID}"
+    return 0
+  fi
   mkdir -p results
   if [ ! -f vercel.json ]; then
     echo '{"ignoreCommand":"exit 0"}' > vercel.json
