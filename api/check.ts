@@ -745,6 +745,22 @@ export default async function handler(req: any, res: any) {
         return res.status(400).json({ error: 'Chunk must contain between 1 and 100 emails' });
       }
 
+      // Never dispatch a chunk that already has a queued/running/successful run
+      // (e.g. a page reload + "Resume" while the chunk was still in flight). Two runs
+      // for one chunk race on the same results file. Re-dispatch only after failure.
+      try {
+        const runs = await fetchWorkflowRunsList(repoOwner, repoName, workflowFile, token);
+        const existingRun = runs ? matchWorkflowRunForRequest(runs, existingReqId, chunkIndex) : null;
+        if (existingRun) {
+          const st = String(existingRun.status || '');
+          const concl = String(existingRun.conclusion || '');
+          const alive = st !== 'completed' || concl === 'success';
+          if (alive) {
+            return res.json({ status: 'dispatched', requestId: existingReqId, chunkIndex, alreadyInFlight: true, runStatus: st, runConclusion: concl || null });
+          }
+        }
+      } catch { /* lookup failure: fall through to a normal dispatch */ }
+
       try {
         const dispatchRes = await dispatchWorkflow(
           repoOwner, repoName, workflowFile, token, existingReqId, chunkList.join('\n'), chunkIndex

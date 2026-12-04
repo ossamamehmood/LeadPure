@@ -14,7 +14,7 @@ interface DeliverabilityPageProps {
  * Backend checks combine RFC 5322 syntax + typo normalization, disposable/role filters,
  * live DNS MX resolution with RFC 7505 null-MX rejection, forwarding MX safeguards
  * (ImprovMX / ForwardEmail / Cloudflare), 30s greylist wait retries, and dual sender
- * identity confirmation (IDENTITY_A -> IDENTITY_B) inside engine/probe.mjs v1.3.2
+ * identity confirmation (IDENTITY_A -> IDENTITY_B) inside engine/probe.mjs
  * before flagging 5.1.x unknown recipients. Frontend keeps these completely jargon-free.
  */
 export function DeliverabilityPage({ onNavigate }: DeliverabilityPageProps) {

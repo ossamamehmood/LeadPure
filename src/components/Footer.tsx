@@ -25,7 +25,7 @@ export function Footer({ variant = 'dashboard', onNavigate }: FooterProps) {
           </div>
           <div className="flex items-center gap-2">
             <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-            <span>Engine 1.3.2 Active</span>
+            <span>Engine v{__ENGINE_VERSION__}</span>
           </div>
         </div>
 

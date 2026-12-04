@@ -59,6 +59,12 @@ apply_changes() {
       TARGET_PATH="results/${REQUEST_ID}.json"
     fi
 
+    if [ -f "$TARGET_PATH" ]; then
+      # First completed write wins: a duplicate run for the same chunk must never
+      # replace results the user may already have seen or exported.
+      echo "Result already published at ${TARGET_PATH} by an earlier run; keeping it (duplicate run discarded)."
+      return 0
+    fi
     cp "$GITHUB_WORKSPACE/result.json" "$TARGET_PATH"
     node "$GITHUB_WORKSPACE/engine/recheck-queue.mjs" enqueue \
       --request-id "$REQUEST_ID" \
