@@ -239,13 +239,13 @@ export function ResultsDashboard({
         <GlossyCard glow="blue" className="p-5 sm:p-8 rounded-3xl border border-brand-blue/30">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
             <div>
-              {/* Technical note: runs up to 3 concurrent GitHub Actions Port-25 batches of 100 emails */}
+              {/* Technical note (v1.8): first batch of 10, then 40-row batches on up to 6 GitHub Actions Port-25 runners at once; rows appear as each batch lands */}
               <p className="text-[10px] font-black text-brand-blue uppercase tracking-[0.25em] flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-brand-blue animate-ping" />
                 Live Verification Running
               </p>
               <h3 className="text-lg sm:text-2xl font-black text-app-text tracking-tight mt-1 tabular-nums">
-                {emailsDone} / {emailsTotal} Emails Checked &bull; Batch {chunksDone} / {chunksTotal}
+                {emailsDone} / {emailsTotal} checked &bull; results appear below as they come in
               </h3>
               {activeRequestId && (
                 <p className="text-[10px] text-slate-600 dark:text-slate-400 font-mono mt-1">Scan Ref: {activeRequestId}</p>

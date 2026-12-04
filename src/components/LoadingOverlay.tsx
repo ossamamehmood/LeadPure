@@ -49,7 +49,7 @@ export function LoadingOverlay({
         {customText || 'Cleaning Your Lead List'}
       </h2>
       <p className="text-slate-500 max-w-md text-xs sm:text-sm font-medium leading-relaxed">
-        {/* Technical note: dispatches 100-email batches to Port 25 workers (max 3 concurrent runs) */}
+        {/* Technical note (v1.8): first batch of 10, then 40-row batches, up to 6 Port-25 runners at once */}
         {customDescription || 'Checking mailboxes directly with recipient mail servers in parallel batches.'}
       </p>
 

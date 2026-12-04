@@ -451,7 +451,7 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
                   ['SAFE', 'verdict-safe', 'The inbox is real. Send.'],
                   ['RISKY', 'verdict-risky', 'Might not reach a person. Be careful.'],
                   ['INVALID', 'verdict-invalid', 'Doesn\u2019t exist. Remove it.'],
-                  ['UNKNOWN', 'verdict-unknown', 'Couldn\u2019t tell yet. We check again later.'],
+                  ['UNKNOWN', 'verdict-unknown', 'The mail service wouldn\u2019t say. We try again right away, then keep checking for you.'],
                 ].map(([label, cls, hint]) => (
                   <li key={label} className="flex flex-col gap-1">
                     <span className={cn('verdict-chip self-start', cls)}>{label}</span>

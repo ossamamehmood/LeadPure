@@ -1,7 +1,9 @@
 // Offline tests for the API layer: abuse guard and evidence line.
 // Run: npx tsx tests/api.test.ts
 import { isAllowedOrigin, takeRateToken, MAX_NEW_SCANS_PER_IP } from '../api/_lib/guard.js';
-import { buildEvidence, mapProbeResults } from '../api/check.js';
+import { buildEvidence, mapProbeResults, shouldRetryOnFreshRunner } from '../api/check.js';
+import * as planApi from '../api/_lib/chunkPlan.js';
+import * as planPage from '../src/utils/chunkPlan.js';
 
 let fail = 0;
 const check = (name: string, cond: boolean, extra = '') => {
@@ -53,6 +55,27 @@ check('disabled -> INVALID mailbox_disabled', mapped[3].status === 'INVALID' && 
 check('typo suggestion passed through, verdict unchanged', mapped[4].didYouMean === 'a@gmail.com' && mapped[4].status === 'RISKY', String(mapped[4].didYouMean));
 check('no suggestion -> field absent', mapped[0].didYouMean === undefined);
 check('unconfirmed null MX -> UNKNOWN with honest reason', mapped[5].status === 'UNKNOWN' && /second DNS check/.test(mapped[5].ui_reason), mapped[5].ui_reason);
+
+// v1.8 live sheets: batch plan and instant-retry rule
+for (const n of [1, 9, 10, 11, 50, 51, 99, 100, 101, 5000]) {
+  const p = planApi.planChunks(n);
+  const covered = p.length && p[0][0] === 0 && p[p.length - 1][1] === n && p.every((c, i) => i === 0 || c[0] === p[i - 1][1]);
+  check(`plan covers ${n} rows exactly once`, !!covered, JSON.stringify(p.slice(0, 3)));
+}
+check('first batch is 10 rows', planApi.planChunks(500)[0][1] === 10);
+check('later batches are 40 rows', planApi.planChunks(500)[1][1] - planApi.planChunks(500)[1][0] === 40);
+check('page and server split sheets the same way', JSON.stringify(planApi.planChunks(777)) === JSON.stringify(planPage.planChunks(777)) && planApi.CHUNK_PLAN_ID === planPage.CHUNK_PLAN_ID && planApi.LIVE_PARALLEL_RUNS === planPage.LIVE_PARALLEL_RUNS);
+check('old 100-row scans still resume', planApi.planChunks(250, 'old', 100).length === 3 && planApi.planChunks(250, 'old', 100)[2][0] === 200);
+check('retry now: Spamhaus refusal of this machine', shouldRetryOnFreshRunner({ debug: { rcpt_reply: '554 5.7.1 Service unavailable; Client host [4.1.2.3] blocked using zen.spamhaus.org' } }));
+check('retry now: connection timed out', shouldRetryOnFreshRunner({ debug: { connect_error: 'session_timeout' } }));
+check('no retry: no reverse DNS (refuses every GitHub machine)', !shouldRetryOnFreshRunner({ debug: { connect_error: 'helo_550', rcpt_reply: '550 5.7.1 Client host rejected: cannot find your reverse hostname' } }));
+check('no retry: greylisting (needs minutes, not a fresh machine)', !shouldRetryOnFreshRunner({ debug: { greylisted_or_temp: 451, rcpt_reply: '451 4.7.1 Greylisted, try again later' } }));
+check('no retry: DNS failure', !shouldRetryOnFreshRunner({ debug: { connect_error: 'dns_ENOTFOUND' } }));
+const [rUnknown, rSafe] = await mapProbeResults([
+  { input: 'a@blk.test', is_reachable: 'unknown', syntax: { domain: 'blk.test', is_valid_syntax: true }, debug: { rcpt_reply: '554 blocked using zen.spamhaus.org' } },
+  { input: 'b@ok.test', is_reachable: 'safe', syntax: { domain: 'ok.test', is_valid_syntax: true }, debug: { rcpt_reply: '250 2.1.5 OK' } },
+]);
+check('mapped UNKNOWN carries retryNow', rUnknown.retryNow === true && rSafe.retryNow === false);
 
 console.log(fail ? `${fail} FAILED` : 'ALL PASS');
 process.exit(fail ? 1 : 0);
