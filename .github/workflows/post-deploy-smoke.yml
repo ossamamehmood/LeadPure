@@ -27,3 +27,7 @@ jobs:
           done
           code=$(curl -sS -o /tmp/api -w '%{http_code}' "${SITE}/api/check?requestId=lp_1000000000000_000000&mode=manifest")
           node -e 'JSON.parse(require("fs").readFileSync("/tmp/api","utf8")); console.log("API body is JSON")'
+          # v1.7: the sealing-key endpoint must never answer without a valid workflow token.
+          code=$(curl -sS -o /tmp/seal -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{"ids":["lp_1"]}' "${SITE}/api/check?mode=seal-keys")
+          echo "POST seal-keys without token -> ${code}"
+          if [ "$code" = "200" ]; then echo "::error title=Seal keys exposed::seal-keys answered without a token"; exit 1; fi

@@ -62,7 +62,7 @@ const FROM_EMAIL = 'verify@leadpureai.vercel.app';
 const HELO_HOST = 'leadpureai.vercel.app';
 const IDENTITY_A = { helo: HELO_HOST, from: FROM_EMAIL };
 const IDENTITY_B = { helo: 'gmail.com', from: 'bssesessional@gmail.com' };
-const ENGINE_VERSION = '1.6.0';
+const ENGINE_VERSION = '1.7.0';
 // A reply that rejects OUR sender identity (not the target mailbox), e.g. iCloud:
 // "450 4.1.8 <verify@leadpure.ai>: Sender address rejected: Domain not found".
 // Consumer mailbox providers Reacher never verifies over SMTP (it uses its headless
