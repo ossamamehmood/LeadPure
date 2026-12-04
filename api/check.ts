@@ -101,7 +101,11 @@ async function mapProbeResults(resultArray: any[]) {
       verdict = 'UNKNOWN';
       verificationStatus = 'unknown';
       ui_label = 'UNKNOWN';
-      if (item.debug?.provider_accepts_all) {
+      if (item.debug?.provider_unverifiable) {
+        ui_reason = 'This provider does not reliably confirm inboxes to automated checks, so it could not be verified';
+      } else if (item.debug?.control_inconclusive !== undefined) {
+        ui_reason = 'Inbox was accepted but the accept-all safety check got no clear answer; kept UNKNOWN';
+      } else if (item.debug?.provider_accepts_all) {
         ui_reason = 'This provider accepts every address at check time and bounces later, so the inbox cannot be confirmed';
       } else if (item.debug?.identity_disagreement) {
         ui_reason = 'Mail server gave conflicting policy responses; marked UNKNOWN instead of guessing';

@@ -36,6 +36,9 @@ const IDENTITY_B = { helo: 'gmail.com', from: 'bssesessional@gmail.com' };
 const ENGINE_VERSION = '1.3.3';
 // A reply that rejects OUR sender identity (not the target mailbox), e.g. iCloud:
 // "450 4.1.8 <verify@leadpure.ai>: Sender address rejected: Domain not found".
+// Consumer mailbox providers Reacher never verifies over SMTP (it uses its headless
+// method): their RCPT answers do not reliably distinguish live from dead inboxes.
+const SMTP_UNVERIFIABLE_MX = [/\.olc\.protection\.outlook\.com\.?$/i, /\.yahoodns\.net\.?$/i];
 const SENDER_REJECTED_PATTERN = /\b[45]\.1\.[78]\b|sender address rejected/i;
 const CONNECT_TIMEOUT_MS = 20000;
 const SESSION_TIMEOUT_MS = 45000;
@@ -297,7 +300,35 @@ async function probeOnce(email) {
     out.debug.forwarding_alias_accepted = true;
     return out;
   }
+  if (mxRecords.some((m) => SMTP_UNVERIFIABLE_MX.some((p) => p.test(m.exchange)))) {
+    // v1.3.3: consumer Outlook/Hotmail and Yahoo accept at RCPT inconsistently (live
+    // evidence: the same hotmail.com control address was accepted on one run and not
+    // on the next). An accepted RCPT there is not proof: UNKNOWN, with the reason.
+    out.smtp.is_deliverable = false;
+    out.debug.provider_unverifiable = true;
+    return out;
+  }
   const ca = await probeAcrossCandidates(candidates, `${randomLocal()}@${domain}`, activeIdentity);
+  if (ca.reply) out.debug.control_reply = String(ca.reply).slice(0, 200);
+  if (ca.code === null || ca.isTemp || ca.code < 500) {
+    if (!(ca.code !== null && ca.code >= 200 && ca.code < 300)) {
+      // v1.3.3: the catch-all control did not get a definitive answer (timeout, 4xx
+      // deferral). Not-catch-all is unproven, so SAFE is unproven: stay UNKNOWN.
+      out.smtp.is_deliverable = false;
+      out.debug.control_inconclusive = ca.code === null ? (ca.error || 'no_reply') : ca.code;
+      if (ca.isTemp || (ca.code !== null && ca.code >= 400)) out.debug.greylisted_or_temp = ca.code;
+      return out;
+    }
+  }
+  if (ca.code !== null && ca.code >= 500) {
+    const caEnh = ((ca.reply || '').match(/(?:^|\s)(5\.\d+\.\d+)/) || [])[1] || '';
+    if (caEnh.startsWith('5.7.') || PERMANENT_POLICY_BLOCK_PATTERN.test(ca.reply || '')) {
+      // Control refused by POLICY (reputation block etc.), not as an unknown user.
+      out.smtp.is_deliverable = false;
+      out.debug.control_inconclusive = ca.code;
+      return out;
+    }
+  }
   if (ca.code !== null && ca.code >= 200 && ca.code < 300) {
     if (FREEMAIL_DOMAINS.has(domain)) {
       // v1.3.3 (Reacher parity): consumer mail providers (hotmail.com, yahoo.com...)
@@ -305,7 +336,6 @@ async function probeOnce(email) {
       // An accepted RCPT there proves nothing about this mailbox: stay UNKNOWN.
       out.smtp.is_deliverable = false;
       out.debug.provider_accepts_all = true;
-      out.debug.control_reply = String(ca.reply || '').slice(0, 200);
       return out;
     }
     out.smtp.is_catch_all = true;
