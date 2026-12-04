@@ -1,5 +1,5 @@
 <div align="center">
-  <img src=".github/LeadPure.gif" alt="LeadPure: verify every inbox before you hit send." width="100%" />
+  <a href="https://leadpureai.vercel.app/#film"><img src="public/film/leadpure-film-poster.jpg" alt="LeadPure film: watch how a check works (47 seconds)" width="100%" /></a>
 
   <p>
     <strong>Free email verification that shows its evidence.</strong><br />
@@ -25,6 +25,10 @@
 </div>
 
 ---
+
+## The film
+
+A 47-second walkthrough of one check, from the mail server's first answer to a clean list: [watch it on the site](https://leadpureai.vercel.app/#film) or [download the MP4](public/film/leadpure-film.mp4). Its source, so it can be changed and re-rendered, is in [`docs/film/`](docs/film/README.md).
 
 ## What you get
 

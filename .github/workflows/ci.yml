@@ -35,7 +35,7 @@ jobs:
             import fs from "node:fs";
             import path from "node:path";
             const skipDirs = new Set(["node_modules", ".git", "dist", ".vercel"]);
-            const skipExts = new Set([".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".webp", ".xlsx", ".pdf", ".zip"]);
+            const skipExts = new Set([".png", ".jpg", ".jpeg", ".gif", ".ico", ".woff", ".woff2", ".webp", ".xlsx", ".pdf", ".zip", ".mp4", ".webm", ".mov", ".wav", ".mp3"]);
             const errs = [];
             const v17Pattern = new RegExp("\\bv1" + "7\\b|1" + "7\\.0\\.0|AUDIT_V1" + "7", "i");
             const walk = (d) => {

@@ -22,6 +22,7 @@ import { SparkBurstButton } from './ui/SparkBurstButton';
 import { LiveHandshakeVisualizer } from './landing/LiveHandshakeVisualizer';
 import { ArchitecturePipeline } from './landing/ArchitecturePipeline';
 import { EvidenceShowcase } from './landing/EvidenceShowcase';
+import { Film } from './landing/Film';
 import { AppRoutePath } from './Footer';
 
 interface LandingPageProps {
@@ -269,6 +270,20 @@ export function LandingPage({ onOpenDashboard, onNavigate, theme }: LandingPageP
       </section>
 
       {/* 2. ASYMMETRIC FEATURE BENTO (UNIFIED LIQUID GLASS) */}
+      {/* 1b. THE FILM: how a check works, start to finish (loads only on play) */}
+      <section id="film" className="scroll-mt-24 space-y-5 sm:space-y-6" aria-labelledby="film-title">
+        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+          <div className="space-y-2">
+            <p className="text-xs font-mono font-medium uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">How it works</p>
+            <h2 id="film-title" className="text-3xl sm:text-4xl font-display font-bold text-app-text tracking-[-0.03em] text-balance">
+              One check, start to finish.
+            </h2>
+          </div>
+          <p className="text-sm text-slate-600 dark:text-slate-400 max-w-md">From the mail server&rsquo;s first answer to a clean list you can send. With sound and captions.</p>
+        </div>
+        <Film />
+      </section>
+
       <section className="space-y-6 sm:space-y-7">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2 max-w-2xl">

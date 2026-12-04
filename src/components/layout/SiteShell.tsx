@@ -77,12 +77,12 @@ export function SiteShell({
 
           <nav className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600 dark:text-slate-300" aria-label="Primary navigation">
             <a
-              href="/#preview"
+              href="/#film"
               onClick={(e) => {
                 if (activeRoute !== '/') {
                   e.preventDefault();
                   onNavigate('/');
-                  setTimeout(() => document.getElementById('preview')?.scrollIntoView({ behavior: 'smooth' }), 80);
+                  setTimeout(() => document.getElementById('film')?.scrollIntoView({ behavior: 'smooth' }), 80);
                 }
               }}
               className="hover:text-app-text transition-colors"
