@@ -8,9 +8,11 @@ import http from 'http';
 import { execFileSync, execFile } from 'child_process';
 import * as api from '../api/_lib/seal.js';
 // @ts-ignore engine is plain ESM
-import * as eng from '../engine/seal.mjs';
+import * as engMod from '../engine/seal.mjs';
+const eng: any = engMod;
 // @ts-ignore engine is plain ESM
-import * as rq from '../engine/recheck-queue.mjs';
+import * as rqMod from '../engine/recheck-queue.mjs';
+const rq: any = rqMod;
 
 let fail = 0;
 const check = (name: string, cond: boolean, extra = '') => {
