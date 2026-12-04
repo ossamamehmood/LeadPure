@@ -1,0 +1,14 @@
+{
+  "requestId": "lp_1795575577239_1a2483",
+  "version": "17",
+  "totalEmails": 100,
+  "chunkSize": 100,
+  "chunkCount": 1,
+  "completedChunks": [
+    0
+  ],
+  "chunksDone": 0,
+  "status": "completed",
+  "createdAt": "2026-11-25T02:59:37.239Z",
+  "completedAt": "2026-11-25T03:01:24.528Z"
+}
