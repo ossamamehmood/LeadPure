@@ -29,6 +29,10 @@ Same scoring for every pairing:
 | LeadPure v1.5a vs Reacher run 2 | 91% | 0 | 0 | 3 | 4 |
 | LeadPure v1.5b vs Reacher run 2 | 90% | 0 | 0 | 5 | 4 |
 | LeadPure v1.4 vs Reacher run 1 | 93% | 1 | 0 | 5 | 0 |
+| LeadPure v1.7a vs Reacher run 1 | 92% | 1 | 0 | 3 | 3 |
+| LeadPure v1.7b vs Reacher run 1 | 92% | 1 | 0 | 3 | 3 |
+| LeadPure v1.7a vs Reacher run 2 | 91% | 0 | 0 | 3 | 4 |
+| LeadPure v1.7b vs Reacher run 2 | 91% | 0 | 0 | 3 | 4 |
 
 Verdict counts (safe / risky / invalid / unknown):
 
@@ -189,3 +193,10 @@ What to fix, in priority order:
 | 98 | info@hotmial.com | invalid | invalid | risky | risky | risky | risky | no | made-up address (expected INVALID, or RISKY on a catch-all domain; null-MX and typo domains as labelled); Reacher run 1: found no MX and skipped the check (LeadPure reached the server); Reacher run 2: found no MX and skipped the check (LeadPure reached the server); did you mean info@hotmail.com |
 | 99 | zzqxcmp41207@protonmail.com | invalid | invalid | invalid | invalid | invalid | invalid | yes | made-up address (expected INVALID, or RISKY on a catch-all domain; null-MX and typo domains as labelled) |
 | 100 | zzqxcmp41207@zoho.com | invalid | invalid | invalid | invalid | invalid | invalid | yes | made-up address (expected INVALID, or RISKY on a catch-all domain; null-MX and typo domains as labelled) |
+
+## Re-run with engine v1.7.0 (same 100 addresses, two fresh runners)
+- The two v1.7 runs gave identical answers on all 100 addresses (v1.5: 98/100, Reacher: 97/100).
+- Ground truth: 16/17 in both runs, no dangerous mistakes (same as v1.5 and v1.6).
+- Made-up addresses: 12 of 20 caught as invalid in both runs, none called safe. Reacher caught 10 and 9.
+- The one "LeadPure SAFE, Reacher INVALID" row is still kristina@ (Reacher's DNS failure, see above).
+- v1.6 and v1.7 changed re-checks and storage, not verdicts, so no verdict moved except two runner-dependent UNKNOWNs that came back RISKY.
