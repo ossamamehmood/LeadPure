@@ -33,10 +33,12 @@ cp lines.json vo.py tts/ && (cd tts && python3 vo.py af_heart 0.94 vo)
 python3 build.py                                    # -> film.html (open it to scrub and play)
 npm i playwright
 CHROME_PATH=/usr/bin/google-chrome node render.mjs film.html sheet.png --stills 1.2,6.9,15.8,22.9,33.4,40.9
-CHROME_PATH=/usr/bin/google-chrome node render.mjs film.html leadpure-film.mp4 30 2 4
+CHROME_PATH=/usr/bin/google-chrome node render.mjs film.html leadpure-film.mp4 60 4 4
 
-ffmpeg -i leadpure-film.mp4 -c:v libx264 -preset slow -crf 24 -tune stillimage -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 160k -ar 48000 web.mp4
+ffmpeg -i leadpure-film.mp4 -c:v libx264 -preset slow -crf 20 -tune animation -profile:v high -pix_fmt yuv420p -movflags +faststart -c:a aac -b:a 160k -ar 48000 web.mp4
 ffmpeg -ss 44.6 -i leadpure-film.mp4 -frames:v 1 -q:v 3 poster.jpg
 ```
+
+Render at 60 fps with 4 motion-blur samples per frame. The first cut used 30 fps with 2 samples and a `stillimage` web encode at about 1 Mbit/s: moving shapes showed double images and moving text broke into blocks.
 
 If a voice line changes length, update `VO_TIMES` in `film.src.html` so scenes still start with their line, and the captions in `public/film/leadpure-film.vtt`.
