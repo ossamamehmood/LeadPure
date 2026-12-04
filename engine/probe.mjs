@@ -62,7 +62,7 @@ const FROM_EMAIL = 'verify@leadpureai.vercel.app';
 const HELO_HOST = 'leadpureai.vercel.app';
 const IDENTITY_A = { helo: HELO_HOST, from: FROM_EMAIL };
 const IDENTITY_B = { helo: 'gmail.com', from: 'bssesessional@gmail.com' };
-const ENGINE_VERSION = '1.7.0';
+const ENGINE_VERSION = '1.8.0';
 // A reply that rejects OUR sender identity (not the target mailbox), e.g. iCloud:
 // "450 4.1.8 <verify@leadpure.ai>: Sender address rejected: Domain not found".
 // Consumer mailbox providers Reacher never verifies over SMTP (it uses its headless
@@ -366,12 +366,13 @@ async function withIpSlot(ip, fn) {
 async function probeAcrossCandidates(candidates, targetEmail, identity, controlEmail) {
   let sawConnect = false;
   let lastError = null;
+  let lastReply = null; // v1.8: the server's own words for a refusal before RCPT
   let lastTemp = null;
   const recipients = controlEmail ? [targetEmail, controlEmail] : [targetEmail];
   for (const c of candidates) {
     const r = await withIpSlot(c.ip, () => smtpProbe(c.ip, c.host, recipients, identity));
     if (r.connected) sawConnect = true;
-    if (r.error) lastError = r.error;
+    if (r.error) { lastError = r.error; lastReply = r.reply || lastReply; }
     if (r.code !== null && r.isTemp && classifyReply(r.code, r.reply, c.host) !== 'full' && classifyReply(r.code, r.reply, c.host) !== 'exists') {
       lastTemp = r;
       continue;
@@ -379,7 +380,7 @@ async function probeAcrossCandidates(candidates, targetEmail, identity, controlE
     if (r.code !== null) return { ...r, sawConnect };
   }
   if (lastTemp) return { ...lastTemp, sawConnect };
-  return { connected: sawConnect, code: null, error: lastError, sawConnect };
+  return { connected: sawConnect, code: null, error: lastError, reply: lastReply || undefined, sawConnect };
 }
 
 // v1.4.0: bulk runs reuse DNS answers for the whole run (enabled in main()).

@@ -75,6 +75,9 @@ const [rUnknown, rSafe] = await mapProbeResults([
   { input: 'a@blk.test', is_reachable: 'unknown', syntax: { domain: 'blk.test', is_valid_syntax: true }, debug: { rcpt_reply: '554 blocked using zen.spamhaus.org' } },
   { input: 'b@ok.test', is_reachable: 'safe', syntax: { domain: 'ok.test', is_valid_syntax: true }, debug: { rcpt_reply: '250 2.1.5 OK' } },
 ]);
+const greet = { input: 'h@x.test', is_reachable: 'unknown', syntax: { domain: 'x.test', is_valid_syntax: true }, debug: { connect_error: 'helo_550', rcpt_reply: '550 5.7.1 Client host [1.2.3.4] blocked using zen.spamhaus.org' } };
+check('greeting refusal: evidence quotes the server, not just a code', /blocked using zen\.spamhaus\.org/.test(buildEvidence(greet)) && !/helo_550/.test(buildEvidence(greet)), buildEvidence(greet));
+check('greeting refusal by a blocklist -> instant second try', shouldRetryOnFreshRunner(greet));
 check('mapped UNKNOWN carries retryNow', rUnknown.retryNow === true && rSafe.retryNow === false);
 
 console.log(fail ? `${fail} FAILED` : 'ALL PASS');

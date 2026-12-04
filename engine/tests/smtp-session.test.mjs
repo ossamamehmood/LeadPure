@@ -38,8 +38,8 @@ const server = net.createServer((sock) => {
     while ((i = buf.indexOf('\n')) >= 0) {
       const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
       log.push(line.split(' ')[0]);
-      if (/^EHLO/i.test(line)) { if (mode === 'noehlo') say('502 5.5.2 Command not recognized'); else { say('250-fake.test'); say('250 PIPELINING'); } }
-      else if (/^HELO/i.test(line)) say('250 fake.test');
+      if (/^EHLO/i.test(line)) { if (mode === 'noehlo' || mode === 'refusehelo') say('502 5.5.2 Command not recognized'); else { say('250-fake.test'); say('250 PIPELINING'); } }
+      else if (/^HELO/i.test(line)) say(mode === 'refusehelo' ? '550 5.7.1 Client host [1.2.3.4] blocked using zen.spamhaus.org' : '250 fake.test');
       else if (/^MAIL FROM/i.test(line)) say('250 2.1.0 Ok');
       else if (/^RCPT TO/i.test(line)) {
         rcpts++;
@@ -90,6 +90,13 @@ mode = 'slow'; maxOpen = 0;
 const cands = [{ host: 'fake.test', ip: '127.0.0.1' }];
 await Promise.all(Array.from({ length: 6 }, (_, i) => probeAcrossCandidates(cands, `u${i}@biz.com`, ID, `c${i}@biz.com`)));
 check('6 parallel checks to one server never exceed 2 open connections', maxOpen <= 2 && maxOpen >= 1, { maxOpen });
+
+// v1.8: when every candidate refuses at the greeting, the server's own words must reach
+// the result (evidence line, instant second try and fast re-check all read them).
+await new Promise((res) => setTimeout(res, 100));
+mode = 'refusehelo';
+const refused = await probeAcrossCandidates(cands, 'a@biz.com', ID, 'ctl@biz.com');
+check('greeting refused -> error code AND the server\'s reply are kept', refused.code === null && refused.error === 'helo_550' && /spamhaus/i.test(refused.reply || ''), refused);
 
 server.close();
 console.log(fail ? `${fail} FAILED` : 'ALL PASS');
