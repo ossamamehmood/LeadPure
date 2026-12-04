@@ -118,6 +118,11 @@ const MemoizedRow = React.memo(({ contact, mappings }: { contact: any; mappings:
             ? 'STILL CHECKING / TIMED OUT - re-run to complete'
             : (contact.verificationReason || contact.reason || verdict)}
         </p>
+        {!isTimedOutMissing && contact.evidence && (
+          <p className="mt-0.5 font-mono text-[10px] text-slate-500 dark:text-slate-400 break-words line-clamp-2" title={contact.evidence}>
+            {contact.evidence}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -165,7 +170,7 @@ export function ResultsDashboard({
   const catchAllCount = arrivedEliminated.filter((i: any) => i.isCatchAll).length;
   const arrivedTotal = safeCount + arrivedEliminated.length;
   const definitiveCount = safeCount + riskyCount + invalidCount;
-  const definitiveRate = arrivedTotal > 0 ? Math.round((definitiveCount / arrivedTotal) * 100) : 0;
+  const definitiveRate = arrivedTotal > 0 ? Math.floor((definitiveCount / arrivedTotal) * 1000) / 10 : 0;
   const arrivedAll = useMemo(
     () => [...(processedData || []), ...arrivedEliminated],
     [processedData, arrivedEliminated]
@@ -180,7 +185,7 @@ export function ResultsDashboard({
   );
   const initialUnknownCount = unknownCount + recheckResolvedCount;
   const initialDefinitiveRate = stats?.initialDefinitiveRate ?? (
-    arrivedTotal > 0 ? Math.round((Math.max(0, arrivedTotal - initialUnknownCount) / arrivedTotal) * 100) : definitiveRate
+    arrivedTotal > 0 ? Math.floor((Math.max(0, arrivedTotal - initialUnknownCount) / arrivedTotal) * 1000) / 10 : definitiveRate
   );
   const showRateUpgrade = recheckResolvedCount > 0 && definitiveRate !== initialDefinitiveRate;
 

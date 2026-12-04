@@ -639,6 +639,9 @@ export function SingleValidation({
                       <div className="min-w-0">
                         <p className="text-[11px] text-slate-600 dark:text-slate-400 font-semibold uppercase tracking-wider mb-1">Why This Verdict</p>
                         <h4 className="text-sm font-semibold text-app-text break-words">{result.verificationReason || result.ui_reason || 'Verified'}</h4>
+                        {result.evidence && (
+                          <p className="mt-1.5 font-mono text-[11px] text-slate-600 dark:text-slate-400 break-words">{result.evidence}</p>
+                        )}
                       </div>
                     </div>
                   </GlossyCard>

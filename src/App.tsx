@@ -558,10 +558,10 @@ export default function App() {
 
       const totalArrived = newValid.length + newEliminated.length;
       const currentDefinitive = totalArrived - unknownCount;
-      const currentRate = totalArrived > 0 ? Math.round((currentDefinitive / totalArrived) * 100) : 0;
+      const currentRate = totalArrived > 0 ? Math.floor((currentDefinitive / totalArrived) * 1000) / 10 : 0;
       const initialUnknown = unknownCount + resolvedCount;
       const initialRate = item.initialDefinitiveRate ?? (
-        totalArrived > 0 ? Math.round((Math.max(0, totalArrived - initialUnknown) / totalArrived) * 100) : currentRate
+        totalArrived > 0 ? Math.floor((Math.max(0, totalArrived - initialUnknown) / totalArrived) * 1000) / 10 : currentRate
       );
 
       const updated: HistoryItem = {

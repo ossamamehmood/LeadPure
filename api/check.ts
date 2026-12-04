@@ -167,9 +167,38 @@ async function mapProbeResults(resultArray: any[]) {
       greylistRetries: greylistRaw ? { count: Number(greylistRaw.count || 0), final_reply: greylistRaw.final_reply } : undefined,
       ui_label,
       ui_reason,
+      evidence: buildEvidence(item),
       raw: item
     };
   }));
+}
+
+
+// Plain-language evidence line built only from what the probe actually recorded.
+// Quotes the mail server's own reply; never invents a reason.
+function cleanReply(r: any): string {
+  return String(r || '')
+    .replace(/\s+\S+\s+-\s+gsmtp\s*$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140);
+}
+export function buildEvidence(item: any): string {
+  const d = item?.debug || {};
+  const domain = item?.syntax?.domain || String(item?.input || '').split('@')[1] || 'this domain';
+  if (item?.syntax?.is_valid_syntax === false) return 'Address format is not valid, so no mail server was contacted.';
+  if (d.disposable_domain) return `${domain} is on the disposable-domain list.`;
+  if (d.mx_lookup_error) return `DNS lookup for ${domain} failed (${d.mx_lookup_error}); not treated as invalid.`;
+  if (d.no_mx) return d.no_mx_confirmed_by
+    ? `No mail server exists for ${domain} (confirmed by two independent DNS resolvers).`
+    : `No mail server found for ${domain}.`;
+  const parts: string[] = [];
+  if (d.rcpt_reply) parts.push(`Server said: "${cleanReply(d.rcpt_reply)}"`);
+  if (d.confirm_reply) parts.push(`second sender identity got: "${cleanReply(d.confirm_reply)}"`);
+  if (d.control_reply) parts.push(`made-up test address got: "${cleanReply(d.control_reply)}"`);
+  if (d.provider_unverifiable) parts.push('this provider answers yes to every address, so a yes proves nothing');
+  if (!parts.length && d.connect_error) parts.push(`Could not get an answer from the mail server (${cleanReply(d.connect_error)})`);
+  return parts.length ? parts.join('; ') + '.' : '';
 }
 
 async function fetchGithubContent(url: string, token?: string, acceptRaw = false) {
@@ -744,6 +773,22 @@ export default async function handler(req: any, res: any) {
       if (chunkList.length === 0 || chunkList.length > 100) {
         return res.status(400).json({ error: 'Chunk must contain between 1 and 100 emails' });
       }
+
+      // Never dispatch a chunk that already has a queued/running/successful run
+      // (e.g. a page reload + "Resume" while the chunk was still in flight). Two runs
+      // for one chunk race on the same results file. Re-dispatch only after failure.
+      try {
+        const runs = await fetchWorkflowRunsList(repoOwner, repoName, workflowFile, token);
+        const existingRun = runs ? matchWorkflowRunForRequest(runs, existingReqId, chunkIndex) : null;
+        if (existingRun) {
+          const st = String(existingRun.status || '');
+          const concl = String(existingRun.conclusion || '');
+          const alive = st !== 'completed' || concl === 'success';
+          if (alive) {
+            return res.json({ status: 'dispatched', requestId: existingReqId, chunkIndex, alreadyInFlight: true, runStatus: st, runConclusion: concl || null });
+          }
+        }
+      } catch { /* lookup failure: fall through to a normal dispatch */ }
 
       try {
         const dispatchRes = await dispatchWorkflow(

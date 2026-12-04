@@ -1,4 +1,4 @@
- // LeadPure own verification engine: probe.mjs v1.3.3
+ // LeadPure own verification engine: probe.mjs v1.3.4
 // Reacher's system, rebuilt as LeadPure's own code. Zero dependencies (Node 20 stdlib only).
 // Pipeline per address: syntax -> MX -> SMTP RCPT probe across ALL MX candidates ->
 // catch-all probe (random local part) -> safe / risky / invalid / unknown.
@@ -25,7 +25,7 @@
 // Usage: node engine/probe.mjs <emails.txt> <result.json>
 // Output: JSON array, one Reacher-shaped object per input email.
 
-import { promises as dns } from 'node:dns';
+import { promises as dns, Resolver as DnsResolver } from 'node:dns';
 import net from 'node:net';
 import fs from 'node:fs';
 
@@ -33,7 +33,7 @@ const FROM_EMAIL = 'verify@leadpure.ai';
 const HELO_HOST = 'leadpure.ai';
 const IDENTITY_A = { helo: HELO_HOST, from: FROM_EMAIL };
 const IDENTITY_B = { helo: 'gmail.com', from: 'bssesessional@gmail.com' };
-const ENGINE_VERSION = '1.3.3';
+const ENGINE_VERSION = '1.3.4';
 // A reply that rejects OUR sender identity (not the target mailbox), e.g. iCloud:
 // "450 4.1.8 <verify@leadpure.ai>: Sender address rejected: Domain not found".
 // Consumer mailbox providers Reacher never verifies over SMTP (it uses its headless
@@ -63,6 +63,46 @@ const FREEMAIL_DOMAINS = new Set(('gmail.com googlemail.com outlook.com hotmail.
 const FORWARDING_MX_PATTERNS = [/improvmx/i, /forwardemail/i, /mx\.cloudflare\.net/i, /email-routing/i];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// v1.3.4: an MX lookup ERROR is not "no MX". Only a definitive DNS answer
+// (NXDOMAIN / NODATA) may mean the domain cannot receive mail, and that answer must
+// be confirmed by a second, independent public resolver before INVALID is allowed.
+// Live evidence: kristina@beautifulmedspa.com (Google Workspace MX) came back
+// INVALID with debug.no_mx=true during a 500-address run: the lookup had failed.
+const DNS_DEFINITIVE_EMPTY = new Set(['ENOTFOUND', 'ENODATA']);
+const CONFIRM_RESOLVER_IPS = ['8.8.8.8', '1.1.1.1'];
+async function lookupMx(domain, resolveMxFn = (d) => dns.resolveMx(d)) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const recs = await resolveMxFn(domain);
+      if (recs && recs.length) return { status: 'ok', records: recs };
+      return { status: 'empty' };
+    } catch (err) {
+      const code = err && err.code;
+      if (DNS_DEFINITIVE_EMPTY.has(code)) return { status: 'empty', code };
+      if (attempt < 2) await sleep(400 * (attempt + 1));
+      else return { status: 'error', code: code || String(err && err.message || err) };
+    }
+  }
+  return { status: 'error', code: 'unreachable' };
+}
+async function confirmNoMailHost(domain) {
+  // Second resolver must agree there is neither an MX nor an A record.
+  try {
+    const r = new DnsResolver({ timeout: 4000, tries: 2 });
+    r.setServers(CONFIRM_RESOLVER_IPS);
+    const mx = await new Promise((res) => r.resolveMx(domain, (e, v) => res(e ? { e } : { v })));
+    if (mx.v && mx.v.length) return { confirmed: false, records: mx.v };
+    if (mx.e && !DNS_DEFINITIVE_EMPTY.has(mx.e.code)) return { confirmed: false, error: mx.e.code };
+    const a = await new Promise((res) => r.resolve4(domain, (e, v) => res(e ? { e } : { v })));
+    if (a.v && a.v.length) return { confirmed: false, records: [{ exchange: domain, priority: 0 }] };
+    if (a.e && !DNS_DEFINITIVE_EMPTY.has(a.e.code)) return { confirmed: false, error: a.e.code };
+    return { confirmed: true };
+  } catch (err) {
+    return { confirmed: false, error: String(err && err.message || err) };
+  }
+}
+
 
 function checkSyntax(email) {
   if (typeof email !== 'string' || email.length > 254) return false;
@@ -192,16 +232,43 @@ async function probeOnce(email) {
   if (out.misc.is_disposable) { out.is_reachable = 'invalid'; out.debug.disposable_domain = true; return out; }
 
   let mxRecords = [];
-  try {
-    mxRecords = await dns.resolveMx(domain);
-    mxRecords.sort((a, b) => a.priority - b.priority);
-  } catch { mxRecords = []; }
+  const mxLookup = await lookupMx(domain);
+  if (mxLookup.status === 'error') {
+    // Reacher: MX lookup internal error -> unknown. Never invalid.
+    out.debug.mx_lookup_error = mxLookup.code;
+    out.debug.connect_error = `dns_${mxLookup.code}`;
+    return out;
+  }
+  if (mxLookup.status === 'ok') mxRecords = mxLookup.records.slice().sort((a, b) => a.priority - b.priority);
   if (!mxRecords.length) {
-    try { const a = await dns.resolve4(domain); if (a.length) mxRecords = [{ exchange: domain, priority: 0 }]; } catch {}
+    try {
+      const a = await dns.resolve4(domain);
+      if (a.length) mxRecords = [{ exchange: domain, priority: 0 }];
+    } catch (err) {
+      if (!DNS_DEFINITIVE_EMPTY.has(err && err.code)) {
+        out.debug.mx_lookup_error = `a_${(err && err.code) || 'error'}`;
+        out.debug.connect_error = `dns_${(err && err.code) || 'error'}`;
+        return out;
+      }
+    }
+  }
+  if (!mxRecords.length) {
+    const second = await confirmNoMailHost(domain);
+    if (second.records) {
+      mxRecords = second.records.slice().sort((a, b) => a.priority - b.priority);
+      out.debug.mx_from_confirm_resolver = true;
+    } else if (!second.confirmed) {
+      out.debug.mx_lookup_error = `confirm_${second.error || 'inconclusive'}`;
+      out.debug.connect_error = `dns_confirm_${second.error || 'inconclusive'}`;
+      return out;
+    }
   }
   out.mx.records = mxRecords.map((m) => m.exchange);
   out.mx.accepts_mail = mxRecords.length > 0;
-  if (!mxRecords.length) { out.is_reachable = 'invalid'; out.debug.no_mx = true; return out; }
+  if (!mxRecords.length) {
+    out.is_reachable = 'invalid'; out.debug.no_mx = true; out.debug.no_mx_confirmed_by = CONFIRM_RESOLVER_IPS.join(',');
+    return out;
+  }
 
   const isForwarding = mxRecords.some((m) => FORWARDING_MX_PATTERNS.some((p) => p.test(m.exchange)));
   if (isForwarding) out.debug.forwarding_provider = true;
