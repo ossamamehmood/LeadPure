@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { ShieldCheck, AlertTriangle, XCircle, HelpCircle, Search, Database, Fingerprint, Activity, Zap, Cpu, Download, Clock, X } from 'lucide-react';
 import { Virtuoso } from 'react-virtuoso';
@@ -7,6 +7,7 @@ import { GlossyCard } from './ui/GlossyCard';
 import { StaggerGroup, StaggerItem, AnimatedMetric } from './ui/MotionPrimitives';
 import { MagneticButton } from './ui/MagneticButton';
 import { ProcessedContact } from '../types';
+import { rememberSafeVerdicts, previousSafeDate } from '../utils/verdictMemory';
 
 interface ResultsDashboardProps {
   processedData: ProcessedContact[];
@@ -99,6 +100,14 @@ const MemoizedRow = React.memo(({ contact, mappings }: { contact: any; mappings:
           <VerdictIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
           {isTimedOutMissing ? 'TIMED OUT' : verdict}
         </div>
+        {!isTimedOutMissing && verdict === 'UNKNOWN' && (() => {
+          const prev = previousSafeDate(emailDisplay);
+          return prev ? (
+            <div className="text-[10px] font-semibold text-slate-600 dark:text-slate-400">
+              Previously verified SAFE on {new Date(prev).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+            </div>
+          ) : null;
+        })()}
         {!isTimedOutMissing && contact.resolvedOnRecheck && (
           <div className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
             Resolved on re-check
@@ -149,6 +158,12 @@ export function ResultsDashboard({
   onRefreshRechecks,
   isRefreshingRechecks = false
 }: ResultsDashboardProps) {
+  useEffect(() => {
+    if (!isProcessing && Array.isArray(processedData) && processedData.length) {
+      rememberSafeVerdicts(processedData as any[]);
+    }
+  }, [processedData, isProcessing]);
+
   const [activeTab, setActiveTab] = useState<'all' | 'safe' | 'filtered'>('all');
   const [searchTerm, setSearchTerm] = useState('');
   const deferredSearchTerm = React.useDeferredValue(searchTerm);

@@ -123,7 +123,8 @@ jobs:
                 is_recheck: "true"
               }
             };
-            fetch(`https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/workflows/leadpure-check.yml/dispatches`, {
+            const url = `https://api.github.com/repos/${process.env.GITHUB_REPOSITORY}/actions/workflows/leadpure-check.yml/dispatches`;
+            const opts = {
               method: "POST",
               headers: {
                 "Authorization": `Bearer ${process.env.GH_TOKEN}`,
@@ -132,14 +133,25 @@ jobs:
                 "User-Agent": "LeadPure-Recheck-Queue"
               },
               body: JSON.stringify(payload)
-            }).then(async (res) => {
-              if (!res.ok) {
-                console.error("Dispatch failed:", res.status, await res.text());
-                process.exit(1);
+            };
+            if (!payload.inputs.request_id) { console.error("Refusing to dispatch: BATCH_ID is empty"); process.exit(1); }
+            (async () => {
+              let lastErr = "";
+              for (const waitMs of [0, 2000, 5000, 12000]) {
+                if (waitMs) await new Promise((r) => setTimeout(r, waitMs));
+                try {
+                  const res = await fetch(url, opts);
+                  if (res.ok) {
+                    console.log(`items dispatched = ${count}; batch = ${process.env.BATCH_ID}`);
+                    return;
+                  }
+                  lastErr = `${res.status} ${await res.text()}`;
+                  if (res.status >= 400 && res.status < 500 && res.status !== 429) break; // not retryable
+                } catch (err) { lastErr = String(err); }
+                console.error(`Dispatch attempt failed: ${lastErr}`);
               }
-              console.log(`items dispatched = ${count}; batch = ${process.env.BATCH_ID}`);
-            }).catch((err) => {
-              console.error(err);
+              console.error("Dispatch failed:", lastErr);
+              console.log(`::error title=Re-check dispatch failed::${lastErr.slice(0, 200)}`);
               process.exit(1);
-            });
+            })();
           '
