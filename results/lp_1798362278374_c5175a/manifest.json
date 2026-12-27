@@ -1,0 +1,12 @@
+{
+  "requestId": "lp_1798362278374_c5175a",
+  "version": "14",
+  "plan": "live-10-40",
+  "totalEmails": 2,
+  "chunkSize": 40,
+  "chunkCount": 1,
+  "completedChunks": [],
+  "chunksDone": 0,
+  "status": "pending",
+  "createdAt": "2026-12-27T09:04:38.374Z"
+}
