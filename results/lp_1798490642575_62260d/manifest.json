@@ -5,8 +5,24 @@
   "totalEmails": 493,
   "chunkSize": 40,
   "chunkCount": 14,
-  "completedChunks": [],
+  "completedChunks": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13
+  ],
   "chunksDone": 0,
-  "status": "pending",
-  "createdAt": "2026-12-28T20:44:02.576Z"
+  "status": "completed",
+  "createdAt": "2026-12-28T20:44:02.576Z",
+  "completedAt": "2026-12-28T20:46:28.065Z"
 }
